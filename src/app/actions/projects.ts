@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { publish } from "@/lib/realtime";
 import { isUuid } from "@/lib/ids";
 import { getDb, schema } from "@/lib/db";
 import { requireAdmin, requireUser } from "@/lib/auth";
@@ -33,6 +34,12 @@ export async function createProjectAction(_: FormState, form: FormData): Promise
   redirect(`/projects/${p.id}`);
 }
 
+/** Project details, members or archive state changed: refresh everyone's sidebar and pages. */
+async function announce() {
+  const me = await requireUser();
+  publish({ scope: "workspace", actorId: me.id, actorName: me.name });
+}
+
 async function requireProjectManager(projectId: string) {
   const user = await requireUser();
   if (!isUuid(projectId) || !canManageProject(user, projectId)) {
@@ -48,6 +55,7 @@ export async function updateProjectAction(_: FormState, form: FormData): Promise
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   getDb().update(schema.projects).set(parsed.data).where(eq(schema.projects.id, id)).run();
   revalidatePath("/projects", "layout");
+  void announce();
   return { ok: true, message: "Project updated." };
 }
 
@@ -58,6 +66,7 @@ export async function setProjectArchivedAction(id: string, archived: boolean) {
   db.update(schema.projects).set({ archived }).where(eq(schema.projects.id, id)).run();
   db.insert(schema.activity).values({ projectId: id, userId: me.id, type: archived ? "project.archived" : "project.restored" }).run();
   revalidatePath("/", "layout");
+  void announce();
 }
 
 /** Only archived projects can be deleted, so nothing is lost by accident. */
@@ -70,6 +79,7 @@ export async function deleteProjectAction(id: string) {
   if (!project.archived) throw new Error("Archive the project before deleting it.");
   db.delete(schema.projects).where(eq(schema.projects.id, id)).run();
   revalidatePath("/", "layout");
+  void announce();
 }
 
 const roleSchema = z.enum(["admin", "member"]);
@@ -83,6 +93,7 @@ export async function addMemberAction(projectId: string, userId: number, role: "
   if (!target) throw new Error("That user doesn't exist or is disabled.");
   db.insert(schema.projectMembers).values({ projectId, userId, role: r }).onConflictDoNothing().run();
   revalidatePath("/", "layout");
+  void announce();
 }
 
 export async function setMemberRoleAction(projectId: string, userId: number, role: "admin" | "member") {
@@ -92,6 +103,7 @@ export async function setMemberRoleAction(projectId: string, userId: number, rol
     .where(and(eq(schema.projectMembers.projectId, projectId), eq(schema.projectMembers.userId, userId)))
     .run();
   revalidatePath("/", "layout");
+  void announce();
 }
 
 export async function removeMemberAction(projectId: string, userId: number) {
@@ -100,4 +112,5 @@ export async function removeMemberAction(projectId: string, userId: number) {
     .where(and(eq(schema.projectMembers.projectId, projectId), eq(schema.projectMembers.userId, userId)))
     .run();
   revalidatePath("/", "layout");
+  void announce();
 }

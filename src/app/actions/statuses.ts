@@ -5,6 +5,7 @@ import { eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { publish } from "@/lib/realtime";
 import { COLOR_NAMES } from "@/lib/colors";
 import { listStatuses } from "@/lib/tasks";
 
@@ -16,7 +17,11 @@ const statusSchema = z.object({
   isDone: z.boolean(),
 });
 
-const refresh = () => revalidatePath("/", "layout");
+/** Statuses show everywhere, so everyone's pages refresh. */
+const refresh = () => {
+  revalidatePath("/", "layout");
+  void requireAdmin().then((me) => publish({ scope: "workspace", actorId: me.id, actorName: me.name }));
+};
 
 export async function createStatusAction(input: z.input<typeof statusSchema>): Promise<Result> {
   await requireAdmin();

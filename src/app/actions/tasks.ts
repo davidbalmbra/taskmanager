@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
+import { publish } from "@/lib/realtime";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
@@ -16,7 +17,9 @@ type Result = { ok?: boolean; error?: string; id?: string };
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable();
 
-function refresh(projectId: string) {
+/** Revalidates pages and tells everyone else looking at this project to refresh. */
+function refresh(projectId: string, actor?: { id: number; name: string }, text?: string, taskId?: string) {
+  if (actor) publish({ scope: "project", projectId, taskId, actorId: actor.id, actorName: actor.name, text });
   revalidatePath(`/projects/${projectId}`, "layout");
   revalidatePath("/personal", "layout");
   revalidatePath("/dashboard");
@@ -77,7 +80,7 @@ export async function createTaskAction(form: FormData): Promise<Result> {
   });
   logActivity({ projectId: d.projectId, taskId, userId: me.id, type: "task.created" });
   if (assignees.length) after(() => notifyAssigned(me, taskId, assignees));
-  refresh(d.projectId);
+  refresh(d.projectId, me, `added “${d.title}”`, taskId);
   return { ok: true, id: taskId };
 }
 
@@ -101,6 +104,7 @@ export async function updateTaskAction(taskId: string, patch: z.input<typeof upd
   const statuses = listStatuses();
   const set: Partial<typeof schema.tasks.$inferInsert> = { updatedAt: new Date() };
   const log = (type: string, data: Record<string, unknown>) => logActivity({ projectId: task.projectId, taskId, userId: me.id, type, data });
+  let summary = `updated “${p.title ?? task.title}”`;
 
   if (p.title !== undefined && p.title !== task.title) {
     set.title = p.title;
@@ -117,6 +121,7 @@ export async function updateTaskAction(taskId: string, patch: z.input<typeof upd
     set.statusId = next.id;
     set.completedAt = next.isDone ? (task.completedAt ?? new Date()) : null;
     log("task.status", { from: prev?.name ?? null, to: next.name });
+    summary = `moved “${p.title ?? task.title}” to ${next.name}`;
     after(() => notifyStatus(me, taskId, prev?.name ?? null, next.name));
   }
   if (p.priority !== undefined && p.priority !== task.priority) {
@@ -145,7 +150,7 @@ export async function updateTaskAction(taskId: string, patch: z.input<typeof upd
       log("task.assignees", { added: names(added), removed: names(removed) });
     }
   }
-  refresh(task.projectId);
+  refresh(task.projectId, me, summary, taskId);
   return { ok: true };
 }
 
@@ -171,7 +176,7 @@ export async function deleteTaskAction(taskId: string): Promise<Result> {
   db.delete(schema.tasks).where(eq(schema.tasks.id, taskId)).run();
   await Promise.all(stored.map((r) => deleteUpload(r.s)));
   logActivity({ projectId: task.projectId, userId: me.id, type: "task.deleted", data: { title: task.title } });
-  refresh(task.projectId);
+  refresh(task.projectId, me, `deleted “${task.title}”`);
   return { ok: true };
 }
 
@@ -189,7 +194,7 @@ export async function addCommentAction(taskId: string, form: FormData): Promise<
   });
   db.update(schema.tasks).set({ updatedAt: new Date() }).where(eq(schema.tasks.id, taskId)).run();
   after(() => notifyComment(me, taskId, body, uploads.length));
-  refresh(task.projectId);
+  refresh(task.projectId, me, `commented on “${task.title}”`, taskId);
   return { ok: true };
 }
 
@@ -203,7 +208,7 @@ export async function editCommentAction(commentId: number, body: string): Promis
   const text = body.trim().slice(0, 20000);
   if (!text) return { error: "Comment can't be empty." };
   db.update(schema.comments).set({ body: text, updatedAt: new Date() }).where(eq(schema.comments.id, commentId)).run();
-  refresh(task.projectId);
+  refresh(task.projectId, me, undefined, task.id);
   return { ok: true };
 }
 
@@ -219,7 +224,7 @@ export async function deleteCommentAction(commentId: number): Promise<Result> {
   db.delete(schema.attachments).where(eq(schema.attachments.commentId, commentId)).run();
   db.delete(schema.comments).where(eq(schema.comments.id, commentId)).run();
   await Promise.all(stored.map((r) => deleteUpload(r.s)));
-  refresh(task.projectId);
+  refresh(task.projectId, me, undefined, task.id);
   return { ok: true };
 }
 
@@ -237,7 +242,7 @@ export async function uploadAttachmentsAction(taskId: string, form: FormData): P
   }
   getDb().insert(schema.attachments).values(uploads.map((u) => ({ ...u, taskId, userId: me.id }))).run();
   logActivity({ projectId: task.projectId, taskId, userId: me.id, type: "task.attached", data: { files: uploads.map((u) => u.fileName) } });
-  refresh(task.projectId);
+  refresh(task.projectId, me, `attached files to “${task.title}”`, taskId);
   return { ok: true };
 }
 
@@ -252,6 +257,6 @@ export async function deleteAttachmentAction(attachmentId: string): Promise<Resu
   db.delete(schema.attachments).where(eq(schema.attachments.id, attachmentId)).run();
   await deleteUpload(a.storedName);
   logActivity({ projectId: task.projectId, taskId: a.taskId, userId: me.id, type: "task.detached", data: { file: a.fileName } });
-  refresh(task.projectId);
+  refresh(task.projectId, me, undefined, a.taskId);
   return { ok: true };
 }

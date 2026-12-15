@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { LIVE_EVENT } from "@/components/live-updates";
 import { useRouter } from "next/navigation";
 import { ChevronRight, ListTodo, MessageSquare, Paperclip, Plus, Search, X } from "lucide-react";
 import type { TaskListItem } from "@/lib/tasks";
@@ -29,6 +30,17 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
   const router = useRouter();
   const [, start] = useTransition();
   const [optimistic, apply] = useOptimistic(tasks, (list, p: Patch) => list.map((t) => (t.id === p.id ? { ...t, statusId: p.statusId } : t)));
+
+  // Rows someone else just changed get a short glow.
+  const [flashes, setFlashes] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const on = (ev: Event) => {
+      const e = (ev as CustomEvent<{ taskId?: string; actorId: number }>).detail;
+      if (e.taskId && e.actorId !== meId) setFlashes((f) => ({ ...f, [e.taskId!]: Date.now() }));
+    };
+    window.addEventListener(LIVE_EVENT, on);
+    return () => window.removeEventListener(LIVE_EVENT, on);
+  }, [meId]);
 
   const [query, setQuery] = useState("");
   const [who, setWho] = useState("any");
@@ -165,6 +177,7 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
                               statuses={statuses}
                               members={personal ? [] : members}
                               done={status.isDone}
+                              flash={flashes[t.id]}
                               onOpen={() => open(t.id)}
                               onToggle={() => toggle(t)}
                               onStatus={(sid) => setStatus(t.id, sid)}
@@ -200,8 +213,9 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
 }
 
 function TaskRow({
-  task, status, statuses, members, done, onOpen, onToggle, onStatus,
+  task, status, statuses, members, done, onOpen, onToggle, onStatus, flash,
 }: {
+  flash?: number;
   task: TaskListItem;
   status: StatusLite;
   statuses: StatusLite[];
@@ -220,8 +234,18 @@ function TaskRow({
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ type: "spring", stiffness: 400, damping: 34 }}
       onClick={onOpen}
-      className="group flex cursor-pointer items-center gap-3 border-b border-white/[0.04] px-4 py-2.5 last:border-b-0 hover:bg-white/[0.03]"
+      className="group relative flex cursor-pointer items-center gap-3 border-b border-white/[0.04] px-4 py-2.5 last:border-b-0 hover:bg-white/[0.03]"
     >
+      {flash && (
+        <motion.span
+          key={flash}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-violet-500/25 via-fuchsia-500/15 to-transparent"
+          initial={{ opacity: 1 }}
+          animate={{ opacity: 0 }}
+          transition={{ duration: 2.2, ease: "easeOut" }}
+        />
+      )}
       <DoneCheck done={done} onToggle={onToggle} statusColor={done ? status.color : undefined} />
       <PriorityIcon p={task.priority} />
       <span className={cn("min-w-0 flex-1 truncate text-sm transition-colors", done ? "text-zinc-500 line-through" : "text-zinc-100")}>{task.title}</span>
