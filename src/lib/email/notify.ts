@@ -76,11 +76,6 @@ export async function notifyComment(actor: SessionUser, taskId: string, comment:
   }
 }
 
-export async function notifyWelcome(actor: SessionUser, user: { name: string; email: string }) {
-  if (!getSetting("email.events").welcome || !emailReady()) return;
-  await sendTemplate(user.email, "welcome", { recipientName: user.name, actorName: actor.name, email: user.email });
-}
-
 /* ------------------------------ daily digest ------------------------------ */
 
 export function timeZone() {

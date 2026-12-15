@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/setup"];
+const PUBLIC = ["/login", "/setup", "/invite", "/reset"];
 
 /** Cheap first gate: no session cookie means go to the login page. Real checks happen server-side. */
 export function proxy(request: NextRequest) {

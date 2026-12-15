@@ -59,7 +59,7 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
       digestHour: getSetting("email.digestHour"),
       events,
       previews: Object.fromEntries(
-        (["assigned", "status", "comment", "digest", "welcome"] as const).map((id) => {
+        (["assigned", "status", "comment", "digest", "invite", "reset"] as const).map((id) => {
           const r = renderTemplate(id, samples[id], previewBrand);
           return [id, { subject: r.subject, html: r.html }];
         }),

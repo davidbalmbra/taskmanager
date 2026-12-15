@@ -8,7 +8,7 @@ import { FormError, Spinner } from "@/components/motion";
 import { Modal } from "@/components/modal";
 import { Toggle } from "@/components/toggle";
 import { saveEmailSettingsAction, sendMyDigestAction, sendTestEmailAction, setEmailEventAction } from "@/app/actions/email";
-import { TEMPLATE_INFO, type EmailEvents, type Provider } from "@/lib/email/config-types";
+import { SYSTEM_TEMPLATES, TEMPLATE_INFO, type EmailEvents, type Provider } from "@/lib/email/config-types";
 import { Section, SavedNote } from "./section";
 
 export type EmailPanelProps = {
@@ -224,7 +224,7 @@ function ProviderSection(props: EmailPanelProps) {
 
 function NotificationsSection({ events, previews, ready }: { events: EmailEvents; previews: EmailPanelProps["previews"]; ready: boolean }) {
   const [state, setState] = useState(events);
-  const [preview, setPreview] = useState<keyof EmailEvents | null>(null);
+  const [preview, setPreview] = useState<keyof EmailEvents | keyof typeof SYSTEM_TEMPLATES | null>(null);
   const [, start] = useTransition();
   const [digest, startDigest] = useTransition();
   const [digestResult, setDigestResult] = useState<{ error?: string; message?: string } | null>(null);
@@ -257,10 +257,22 @@ function NotificationsSection({ events, previews, ready }: { events: EmailEvents
             </Button>
           </motion.li>
         ))}
+        {(Object.keys(SYSTEM_TEMPLATES) as (keyof typeof SYSTEM_TEMPLATES)[]).map((k) => (
+          <li key={k} className="flex flex-wrap items-center gap-4 py-3.5">
+            <Badge className="w-11 justify-center bg-white/[0.06] text-zinc-400">Always</Badge>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">{SYSTEM_TEMPLATES[k].label}</p>
+              <p className="text-xs text-zinc-500">{SYSTEM_TEMPLATES[k].text}</p>
+            </div>
+            <Button type="button" variant="subtle" className="py-1.5 text-xs" onClick={() => setPreview(k)} aria-label={`Preview ${SYSTEM_TEMPLATES[k].label}`}>
+              <Eye size={13} /> Preview
+            </Button>
+          </li>
+        ))}
       </ul>
       {digestResult && <p className={cn("mt-2 text-xs", digestResult.error ? "text-red-300" : "text-emerald-400")}>{digestResult.error ?? digestResult.message}</p>}
 
-      <Modal open={!!p} onClose={() => setPreview(null)} title={preview ? `${TEMPLATE_INFO[preview].label} email` : ""}>
+      <Modal open={!!p} onClose={() => setPreview(null)} title={preview ? `${(preview in TEMPLATE_INFO ? TEMPLATE_INFO[preview as keyof EmailEvents] : SYSTEM_TEMPLATES[preview as keyof typeof SYSTEM_TEMPLATES]).label} email` : ""}>
         {p && (
           <div>
             <p className="mb-3 truncate text-sm">

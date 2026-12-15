@@ -11,6 +11,7 @@ import {
   hashPassword, isRateLimited, recordFailedLogin, verifyPassword,
 } from "@/lib/auth";
 import { isSetupComplete, setSetting } from "@/lib/settings";
+import { acceptInvite, acceptReset } from "@/lib/invites";
 
 export type FormState = { error?: string; ok?: boolean; message?: string } | undefined;
 
@@ -76,4 +77,37 @@ export async function loginAction(_: FormState, form: FormData): Promise<FormSta
 export async function logoutAction() {
   await destroySession();
   redirect("/login");
+}
+
+const passwordFields = {
+  password: z.string().min(8, "Password must be at least 8 characters").max(200),
+  confirm: z.string(),
+};
+const inviteSchema = z
+  .object({ token: z.string(), name: z.string().trim().min(1, "Enter your name").max(80), ...passwordFields })
+  .refine((d) => d.password === d.confirm, { message: "Passwords don't match", path: ["confirm"] });
+const resetSchema = z
+  .object({ token: z.string(), ...passwordFields })
+  .refine((d) => d.password === d.confirm, { message: "Passwords don't match", path: ["confirm"] });
+
+/** Someone accepting an invite: they choose their own name and password. */
+export async function acceptInviteAction(_: FormState, form: FormData): Promise<FormState> {
+  const parsed = inviteSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const r = await acceptInvite(parsed.data.token, parsed.data.name, parsed.data.password);
+  if ("error" in r) return { error: r.error };
+  await destroySession();
+  getDb().update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, r.userId)).run();
+  await createSession(r.userId);
+  redirect("/dashboard?welcome=1");
+}
+
+export async function resetPasswordAction(_: FormState, form: FormData): Promise<FormState> {
+  const parsed = resetSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const r = await acceptReset(parsed.data.token, parsed.data.password);
+  if ("error" in r) return { error: r.error };
+  await destroySession();
+  await createSession(r.userId);
+  redirect("/dashboard");
 }

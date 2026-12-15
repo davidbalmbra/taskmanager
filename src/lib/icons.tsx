@@ -1,6 +1,6 @@
 import "server-only";
-import { Folder, icons, type LucideProps } from "lucide-react";
-import { DynamicIcon, type IconName } from "lucide-react/dynamic";
+import { icons, type LucideProps } from "lucide-react";
+import { DynamicProjectIcon } from "@/components/dynamic-project-icon";
 import { normalizeIconName } from "./icon-names";
 
 const toPascal = (name: string) =>
@@ -12,5 +12,5 @@ export function ProjectIcon({ name, ...props }: { name: string } & LucideProps) 
   const Icon = icons[toPascal(n) as keyof typeof icons];
   if (Icon) return <Icon {...props} />;
   // A few names are aliases that only the dynamic loader knows about.
-  return <DynamicIcon name={n as IconName} fallback={() => <Folder {...props} />} {...props} />;
+  return <DynamicProjectIcon name={n} {...props} />;
 }

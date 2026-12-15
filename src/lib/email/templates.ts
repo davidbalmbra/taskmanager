@@ -25,7 +25,8 @@ export type TemplateData = {
   status: { recipientName: string; actorName: string; task: TaskRef; from: string | null; to: string };
   comment: { recipientName: string; actorName: string; task: TaskRef; comment: string; files: number };
   digest: { recipientName: string; overdue: TaskRef[]; today: TaskRef[]; soon: TaskRef[] };
-  welcome: { recipientName: string; actorName: string; email: string };
+  invite: { inviterName: string; email: string; url: string; role: "admin" | "user"; projects: string[]; expiresDays: number };
+  reset: { recipientName: string; actorName: string; url: string; expiresHours: number };
   test: { recipientName: string };
 };
 
@@ -175,21 +176,40 @@ export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K
           `\n\n${b.appUrl}/dashboard\n`,
       };
     }
-    case "welcome": {
-      const d = data as TemplateData["welcome"];
+    case "invite": {
+      const d = data as TemplateData["invite"];
+      const list = d.projects.length
+        ? `<div style="margin:14px 0 0">${d.projects.map((n) => `<span style="display:inline-block;margin:0 6px 6px 0;padding:4px 10px;border-radius:999px;font-size:13px;color:#3f3f46;background:#f4f4f5">${esc(n)}</span>`).join("")}</div>`
+        : "";
       return {
-        subject: `You've been added to ${b.appName}`,
+        subject: `${d.inviterName} invited you to ${b.appName}`,
         html: layout(b, {
-          preheader: `${d.actorName} created an account for you`,
-          heading: `Welcome aboard, ${esc(first(d.recipientName))} 👋`,
+          preheader: `Join ${b.appName} and pick your password`,
+          heading: `You're invited 👋`,
           body:
-            p(`<strong>${esc(d.actorName)}</strong> created a ${esc(b.appName)} account for you. Sign in with this email address:`) +
-            `<div style="margin:14px 0 0;padding:12px 16px;background:#f4f4f5;border-radius:10px;font-family:ui-monospace,Menlo,monospace;font-size:14px;color:#18181b">${esc(d.email)}</div>` +
-            p(`Your password comes from ${esc(first(d.actorName))}. You can change it under Settings once you're in.`) +
-            button(b, `${b.appUrl}/login`, "Sign in"),
-          footer: `You're getting this because an admin added you to ${esc(b.appName)}.`,
+            p(`<strong>${esc(d.inviterName)}</strong> invited you to join <strong>${esc(b.appName)}</strong>${d.role === "admin" ? " as an admin" : ""}. Choose your name and password to get started.`) +
+            (d.projects.length ? p(`You'll be added to:`) + list : "") +
+            button(b, d.url, "Accept invitation") +
+            `<p style="margin:14px 0 0;font-size:13px;line-height:20px;color:#a1a1aa">The link works once and expires in ${d.expiresDays} days. Your sign-in email will be ${esc(d.email)}.</p>`,
+          footer: `You're getting this because an admin invited ${esc(d.email)} to ${esc(b.appName)}. If you weren't expecting it, you can ignore it.`,
         }),
-        text: `Welcome, ${first(d.recipientName)}!\n\n${d.actorName} created a ${b.appName} account for you. Sign in with ${d.email} at ${b.appUrl}/login\nYour password comes from ${first(d.actorName)}.\n`,
+        text: `${d.inviterName} invited you to join ${b.appName}.${d.projects.length ? `\nProjects: ${d.projects.join(", ")}` : ""}\n\nAccept and choose your password: ${d.url}\n\nThe link works once and expires in ${d.expiresDays} days.\n`,
+      };
+    }
+    case "reset": {
+      const d = data as TemplateData["reset"];
+      return {
+        subject: `Choose a new ${b.appName} password`,
+        html: layout(b, {
+          preheader: "Your password reset link",
+          heading: "Choose a new password",
+          body:
+            p(`Hi ${esc(first(d.recipientName))}, ${esc(d.actorName)} sent you a link to set a new password for ${esc(b.appName)}.`) +
+            button(b, d.url, "Set new password") +
+            `<p style="margin:14px 0 0;font-size:13px;line-height:20px;color:#a1a1aa">The link works once and expires in ${d.expiresHours} hours. Signing in with the new password signs you out everywhere else.</p>`,
+          footer: `If you didn't expect this, you can ignore it. Your current password still works until the link is used.`,
+        }),
+        text: `Hi ${first(d.recipientName)},\n\n${d.actorName} sent you a link to set a new ${b.appName} password:\n${d.url}\n\nIt works once and expires in ${d.expiresHours} hours.\n`,
       };
     }
     case "test":
@@ -231,7 +251,8 @@ export function sampleData(appUrl: string, recipientName: string): TemplateData 
       today: [task("Send launch email", "high", day(0), "Marketing"), task("Review SEO report", "medium", day(0))],
       soon: [task("Set up analytics", "low", day(2)), task("Write About page copy", "medium", day(3))],
     },
-    welcome: { recipientName, actorName: "Alex Morgan", email: "you@example.com" },
+    invite: { inviterName: "Alex Morgan", email: "you@example.com", url: `${appUrl}/invite/sample`, role: "user", projects: ["Website", "Marketing"], expiresDays: 7 },
+    reset: { recipientName, actorName: "Alex Morgan", url: `${appUrl}/reset/sample`, expiresHours: 24 },
     test: { recipientName },
   };
 }

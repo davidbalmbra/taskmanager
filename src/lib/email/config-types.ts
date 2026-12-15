@@ -12,7 +12,7 @@ export type EmailConfig = {
 };
 
 /** Which notifications the workspace sends at all. Users can opt out of each too. */
-export type EmailEvents = { assigned: boolean; status: boolean; comment: boolean; digest: boolean; welcome: boolean };
+export type EmailEvents = { assigned: boolean; status: boolean; comment: boolean; digest: boolean };
 
 /** Per-user choices, stored as JSON on users.notify_prefs. */
 export type NotifyPrefs = { assigned: boolean; status: boolean; comment: boolean; digest: boolean };
@@ -32,6 +32,12 @@ export const TEMPLATE_INFO = {
   status: { label: "Status changed", text: "When a task you're on moves to another status." },
   comment: { label: "New comment", text: "When someone comments on a task you're on." },
   digest: { label: "Daily digest", text: "A morning summary of what's overdue and due soon." },
-  welcome: { label: "Welcome", text: "When an admin adds a new user." },
 } as const;
-export type TemplateId = keyof typeof TEMPLATE_INFO | "test";
+
+/** Account emails. These always go out when email is set up. */
+export const SYSTEM_TEMPLATES = {
+  invite: { label: "Invitation", text: "Sent when an admin invites someone. They pick their own name and password." },
+  reset: { label: "Password reset", text: "Sent when an admin sends someone a link to choose a new password." },
+} as const;
+
+export type TemplateId = keyof typeof TEMPLATE_INFO | keyof typeof SYSTEM_TEMPLATES | "test";

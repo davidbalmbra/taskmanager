@@ -222,3 +222,27 @@ export const emailLog = sqliteTable("email_log", {
   error: text("error"),
   createdAt: createdAt(),
 });
+
+/**
+ * One-time links: invites for new people and password resets for existing ones.
+ * Only a SHA-256 of the token is stored, like sessions.
+ */
+export const invites = sqliteTable(
+  "invites",
+  {
+    id: uuidPk(),
+    tokenHash: text("token_hash").notNull().unique(),
+    kind: text("kind", { enum: ["invite", "reset"] }).notNull().default("invite"),
+    email: text("email").notNull(),
+    role: text("role", { enum: ["admin", "user"] }).notNull().default("user"),
+    /** JSON array of project ids the new user joins. */
+    projectIds: text("project_ids").notNull().default("[]"),
+    /** For resets: whose password this changes. */
+    userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
+    invitedById: integer("invited_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
+    usedAt: integer("used_at", { mode: "timestamp" }),
+  },
+  (t) => [index("invites_email_idx").on(t.email)],
+);

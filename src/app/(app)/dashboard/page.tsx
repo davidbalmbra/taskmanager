@@ -56,7 +56,7 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
             {greeting()}, <span className="text-shimmer">{user.name.split(" ")[0]}</span>
           </>
         }
-        subtitle={welcome ? "Your workspace is ready. Start by creating a project and adding your team." : "Here's what's happening across your projects."}
+        subtitle={welcome ? (user.role === "admin" && projects.length === 0 ? "Your workspace is ready. Start by creating a project and inviting your team." : "Welcome aboard! Here's what's on your plate.") : "Here's what's happening across your projects."}
       />
 
       <Stagger className="grid grid-cols-2 gap-4 lg:grid-cols-4">

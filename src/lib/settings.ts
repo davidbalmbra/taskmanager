@@ -34,7 +34,7 @@ const DEFAULTS: Settings = {
   "app.url": "",
   "app.timezone": "",
   "email.config": { provider: "none", fromEmail: "", fromName: "", smtp: { host: "", port: 587, secure: false, user: "", pass: "" }, apiKey: "" },
-  "email.events": { assigned: true, status: true, comment: true, digest: true, welcome: true },
+  "email.events": { assigned: true, status: true, comment: true, digest: true },
   "email.digestHour": 8,
   "email.lastDigest": null,
 };
