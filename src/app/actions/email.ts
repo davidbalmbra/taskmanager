@@ -26,7 +26,6 @@ const configSchema = z.object({
   apiKey: z.string().trim().max(500),
   appUrl: z.union([z.literal(""), z.url("Enter the full address, like https://tasks.example.com")]),
   timezone: z.string().max(64),
-  digestHour: z.coerce.number().int().min(0).max(23),
 });
 
 export async function saveEmailSettingsAction(input: z.input<typeof configSchema>): Promise<Result> {
@@ -51,7 +50,6 @@ export async function saveEmailSettingsAction(input: z.input<typeof configSchema
   });
   setSetting("app.url", d.appUrl.replace(/\/+$/, ""));
   setSetting("app.timezone", d.timezone);
-  setSetting("email.digestHour", d.digestHour);
   revalidatePath("/settings", "layout");
   return { ok: true, message: "Email settings saved." };
 }
@@ -61,6 +59,22 @@ export async function setEmailEventAction(kind: keyof EmailEvents, on: boolean):
   const events = getSetting("email.events");
   if (!(kind in events)) return { error: "Unknown notification." };
   setSetting("email.events", { ...events, [kind]: on });
+  revalidatePath("/settings", "layout");
+  return { ok: true };
+}
+
+const scheduleSchema = z.object({
+  hour: z.number().int().min(0).max(23),
+  days: z.array(z.number().int().min(0).max(6)).max(7),
+});
+
+/** When the daily digest goes out: which weekdays, and at what hour. */
+export async function setDigestScheduleAction(input: z.input<typeof scheduleSchema>): Promise<Result> {
+  await requireAdmin();
+  const parsed = scheduleSchema.safeParse(input);
+  if (!parsed.success) return { error: "That schedule isn't valid." };
+  setSetting("email.digestHour", parsed.data.hour);
+  setSetting("email.digestDays", [...new Set(parsed.data.days)].sort());
   revalidatePath("/settings", "layout");
   return { ok: true };
 }

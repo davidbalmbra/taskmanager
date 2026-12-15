@@ -20,6 +20,8 @@ export interface Settings {
   "email.events": EmailEvents;
   /** Local hour (0-23) the daily digest goes out. */
   "email.digestHour": number;
+  /** Weekdays the daily digest goes out, 0 = Sunday … 6 = Saturday. */
+  "email.digestDays": number[];
   /** Local date (YYYY-MM-DD) the last digest was sent, so it goes once a day. */
   "email.lastDigest": string | null;
 }
@@ -36,6 +38,7 @@ const DEFAULTS: Settings = {
   "email.config": { provider: "none", fromEmail: "", fromName: "", smtp: { host: "", port: 587, secure: false, user: "", pass: "" }, apiKey: "" },
   "email.events": { assigned: true, status: true, comment: true, digest: true },
   "email.digestHour": 8,
+  "email.digestDays": [0, 1, 2, 3, 4, 5, 6],
   "email.lastDigest": null,
 };
 

@@ -11,7 +11,29 @@ import { color } from "@/lib/colors";
 import type { SessionUser } from "@/lib/auth";
 
 type NavProject = { id: string; name: string; color: string; open: number; icon: React.ReactNode };
-type SidebarProps = { user: SessionUser; appName: string; projects: NavProject[] };
+/** Numbers shown next to the main links: open personal tasks, active projects and active users. */
+type NavCounts = { personal: number; projects: number; users: number };
+type SidebarProps = { user: SessionUser; appName: string; projects: NavProject[]; counts: NavCounts };
+
+/** The little round number next to a link. It pops when the number changes. */
+function CountPill({ n, active, title }: { n: number; active: boolean; title: string }) {
+  if (n <= 0) return null;
+  return (
+    <motion.span
+      key={n}
+      initial={{ scale: 1.35 }}
+      animate={{ scale: 1 }}
+      transition={{ type: "spring", stiffness: 500, damping: 18 }}
+      className={cn(
+        "relative ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-medium leading-none tabular-nums transition-colors",
+        active ? "bg-white/[0.12] text-zinc-100" : "bg-white/[0.06] text-zinc-400 group-hover:text-zinc-200",
+      )}
+      title={title}
+    >
+      {n}
+    </motion.span>
+  );
+}
 
 export function Sidebar(props: SidebarProps) {
   const pathname = usePathname();
@@ -93,14 +115,15 @@ export function Sidebar(props: SidebarProps) {
   );
 }
 
-function SidebarBody({ user, appName, projects, pillId }: SidebarProps & { pillId: string }) {
+function SidebarBody({ user, appName, projects, counts, pillId }: SidebarProps & { pillId: string }) {
   const pathname = usePathname();
-  const nav = [
+  const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  const nav: { href: string; label: string; icon: typeof LayoutDashboard; count?: number; countTitle?: string }[] = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/personal", label: "Personal tasks", icon: UserRound },
-    { href: "/projects", label: "Projects", icon: FolderKanban },
+    { href: "/personal", label: "Personal tasks", icon: UserRound, count: counts.personal, countTitle: plural(counts.personal, "open task") },
+    { href: "/projects", label: "Projects", icon: FolderKanban, count: counts.projects, countTitle: plural(counts.projects, "active project") },
     { href: "/reports", label: "Reports", icon: BarChart3 },
-    ...(user.role === "admin" ? [{ href: "/admin/users", label: "Users", icon: Users }] : []),
+    ...(user.role === "admin" ? [{ href: "/admin/users", label: "Users", icon: Users, count: counts.users, countTitle: plural(counts.users, "active user") }] : []),
     { href: "/settings", label: "Settings", icon: Settings },
   ];
 
@@ -120,7 +143,7 @@ function SidebarBody({ user, appName, projects, pillId }: SidebarProps & { pillI
         {nav.map((item) => {
           const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href) && !/^\/projects\/[0-9a-f]{8}-/.test(pathname));
           return (
-            <Link key={item.href} href={item.href} className="relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm">
+            <Link key={item.href} href={item.href} className="group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm">
               {active && (
                 <motion.span
                   layoutId={pillId}
@@ -129,7 +152,8 @@ function SidebarBody({ user, appName, projects, pillId }: SidebarProps & { pillI
                 />
               )}
               <item.icon size={17} className={cn("relative", active ? "text-violet-300" : "text-zinc-500")} />
-              <span className={cn("relative", active ? "text-white" : "text-zinc-400")}>{item.label}</span>
+              <span className={cn("relative", active ? "text-white" : "text-zinc-400 group-hover:text-zinc-200")}>{item.label}</span>
+              {item.count !== undefined && <CountPill n={item.count} active={active} title={item.countTitle ?? ""} />}
             </Link>
           );
         })}
@@ -149,21 +173,7 @@ function SidebarBody({ user, appName, projects, pillId }: SidebarProps & { pillI
                     )}
                     <span className="relative flex transition-transform group-hover:scale-125" style={{ color: color(p.color).hex }}>{p.icon}</span>
                     <span className={cn("relative min-w-0 flex-1 truncate", active ? "text-white" : "text-zinc-400 group-hover:text-zinc-200")}>{p.name}</span>
-                    {p.open > 0 && (
-                      <motion.span
-                        key={p.open}
-                        initial={{ scale: 1.35 }}
-                        animate={{ scale: 1 }}
-                        transition={{ type: "spring", stiffness: 500, damping: 18 }}
-                        className={cn(
-                          "relative flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-medium leading-none tabular-nums transition-colors",
-                          active ? "bg-white/[0.12] text-zinc-100" : "bg-white/[0.06] text-zinc-400 group-hover:text-zinc-200",
-                        )}
-                        title={`${p.open} open task${p.open === 1 ? "" : "s"}`}
-                      >
-                        {p.open}
-                      </motion.span>
-                    )}
+                    <CountPill n={p.open} active={active} title={plural(p.open, "open task")} />
                   </Link>
                 </motion.div>
               );

@@ -7,7 +7,8 @@ import { Badge, Button, Input, Label, Select, cn } from "@/components/ui";
 import { FormError, Spinner } from "@/components/motion";
 import { Modal } from "@/components/modal";
 import { Toggle } from "@/components/toggle";
-import { saveEmailSettingsAction, sendMyDigestAction, sendTestEmailAction, setEmailEventAction } from "@/app/actions/email";
+import { saveEmailSettingsAction, sendMyDigestAction, sendTestEmailAction, setDigestScheduleAction, setEmailEventAction } from "@/app/actions/email";
+import { SelectMenu } from "@/components/popover";
 import { SYSTEM_TEMPLATES, TEMPLATE_INFO, type EmailEvents, type Provider } from "@/lib/email/config-types";
 import { Section, SavedNote } from "./section";
 
@@ -24,6 +25,7 @@ export type EmailPanelProps = {
   timezone: string;
   serverTimezone: string;
   digestHour: number;
+  digestDays: number[];
   events: EmailEvents;
   previews: Record<string, { subject: string; html: string }>;
   log: { id: number; to: string; subject: string; template: string; status: "sent" | "failed" | "skipped"; error: string | null; createdAt: string }[];
@@ -40,7 +42,7 @@ export function EmailPanel(props: EmailPanelProps) {
   return (
     <>
       <ProviderSection {...props} />
-      <NotificationsSection events={props.events} previews={props.previews} ready={props.ready} />
+      <NotificationsSection events={props.events} previews={props.previews} ready={props.ready} digestHour={props.digestHour} digestDays={props.digestDays} />
       <LogSection log={props.log} />
     </>
   );
@@ -55,7 +57,6 @@ function ProviderSection(props: EmailPanelProps) {
   const [apiKey, setApiKey] = useState("");
   const [appUrl, setAppUrl] = useState(props.appUrl);
   const [timezone, setTimezone] = useState(props.timezone);
-  const [digestHour, setDigestHour] = useState(String(props.digestHour));
   const [result, setResult] = useState<{ error?: string; message?: string } | null>(null);
   const [saving, startSave] = useTransition();
   const [testing, startTest] = useTransition();
@@ -71,7 +72,6 @@ function ProviderSection(props: EmailPanelProps) {
         apiKey,
         appUrl,
         timezone,
-        digestHour: Number(digestHour),
       });
       setResult(r);
       if (r.ok) {
@@ -195,17 +195,11 @@ function ProviderSection(props: EmailPanelProps) {
           </div>
           <p className="mt-1.5 text-xs text-zinc-500">Links in emails point here.</p>
         </div>
-        <div className="sm:col-span-4">
+        <div className="sm:col-span-6">
           <Label htmlFor="em-tz">Time zone</Label>
           <Select id="em-tz" value={timezone} onChange={(e) => setTimezone(e.target.value)}>
             <option value="">Server default ({props.serverTimezone})</option>
             {zones.map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}
-          </Select>
-        </div>
-        <div className="sm:col-span-2">
-          <Label htmlFor="em-hour">Daily digest at</Label>
-          <Select id="em-hour" value={digestHour} onChange={(e) => setDigestHour(e.target.value)}>
-            {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
           </Select>
         </div>
       </div>
@@ -222,7 +216,19 @@ function ProviderSection(props: EmailPanelProps) {
   );
 }
 
-function NotificationsSection({ events, previews, ready }: { events: EmailEvents; previews: EmailPanelProps["previews"]; ready: boolean }) {
+function NotificationsSection({
+  events,
+  previews,
+  ready,
+  digestHour,
+  digestDays,
+}: {
+  events: EmailEvents;
+  previews: EmailPanelProps["previews"];
+  ready: boolean;
+  digestHour: number;
+  digestDays: number[];
+}) {
   const [state, setState] = useState(events);
   const [preview, setPreview] = useState<keyof EmailEvents | keyof typeof SYSTEM_TEMPLATES | null>(null);
   const [, start] = useTransition();
@@ -255,6 +261,11 @@ function NotificationsSection({ events, previews, ready }: { events: EmailEvents
             <Button type="button" variant="subtle" className="py-1.5 text-xs" onClick={() => setPreview(k)} aria-label={`Preview ${TEMPLATE_INFO[k].label}`}>
               <Eye size={13} /> Preview
             </Button>
+            {k === "digest" && (
+              <AnimatePresence initial={false}>
+                {state.digest && <DigestSchedule hour={digestHour} days={digestDays} />}
+              </AnimatePresence>
+            )}
           </motion.li>
         ))}
         {(Object.keys(SYSTEM_TEMPLATES) as (keyof typeof SYSTEM_TEMPLATES)[]).map((k) => (
@@ -284,6 +295,96 @@ function NotificationsSection({ events, previews, ready }: { events: EmailEvents
         )}
       </Modal>
     </Section>
+  );
+}
+
+// Monday first, as people usually read a week.
+const WEEK = [
+  { d: 1, short: "Mon", long: "Monday" },
+  { d: 2, short: "Tue", long: "Tuesday" },
+  { d: 3, short: "Wed", long: "Wednesday" },
+  { d: 4, short: "Thu", long: "Thursday" },
+  { d: 5, short: "Fri", long: "Friday" },
+  { d: 6, short: "Sat", long: "Saturday" },
+  { d: 0, short: "Sun", long: "Sunday" },
+];
+
+function describeDays(days: number[]) {
+  const set = new Set(days);
+  if (set.size === 7) return "every day";
+  if (set.size === 0) return "never, as no days are picked";
+  if (set.size === 5 && [1, 2, 3, 4, 5].every((d) => set.has(d))) return "on weekdays";
+  if (set.size === 2 && set.has(0) && set.has(6)) return "at weekends";
+  return "on " + WEEK.filter((w) => set.has(w.d)).map((w) => w.short).join(", ");
+}
+
+/** Which weekdays, and at what hour, the digest goes out. Saves as soon as it changes. */
+function DigestSchedule({ hour: initialHour, days: initialDays }: { hour: number; days: number[] }) {
+  const [days, setDays] = useState(initialDays);
+  const [hour, setHour] = useState(initialHour);
+  const [error, setError] = useState<string>();
+  const [, start] = useTransition();
+  const save = (nextDays: number[], nextHour: number) => {
+    setDays(nextDays);
+    setHour(nextHour);
+    start(async () => setError((await setDigestScheduleAction({ days: nextDays, hour: nextHour })).error));
+  };
+  const presets: { label: string; days: number[] }[] = [
+    { label: "Every day", days: [0, 1, 2, 3, 4, 5, 6] },
+    { label: "Weekdays", days: [1, 2, 3, 4, 5] },
+  ];
+  return (
+    <motion.div
+      initial={{ opacity: 0, height: 0 }}
+      animate={{ opacity: 1, height: "auto" }}
+      exit={{ opacity: 0, height: 0 }}
+      className="w-full overflow-hidden"
+    >
+      <div className="ml-0 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-3 sm:ml-[60px]">
+        <div role="group" aria-label="Digest days" className="flex flex-wrap gap-1.5">
+          {WEEK.map((w) => {
+            const on = days.includes(w.d);
+            return (
+              <motion.button
+                key={w.d}
+                type="button"
+                aria-pressed={on}
+                aria-label={w.long}
+                title={w.long}
+                whileTap={{ scale: 0.9 }}
+                onClick={() => save(on ? days.filter((d) => d !== w.d) : [...days, w.d], hour)}
+                className={cn(
+                  "h-8 w-11 cursor-pointer rounded-lg text-xs font-medium transition-colors",
+                  on ? "bg-gradient-to-r from-violet-500 to-fuchsia-500 text-on-accent shadow-md shadow-violet-500/20" : "bg-white/[0.06] text-zinc-400 hover:bg-white/10 hover:text-zinc-200",
+                )}
+              >
+                {w.short}
+              </motion.button>
+            );
+          })}
+        </div>
+        <div className="flex items-center gap-2 text-sm text-zinc-400">
+          at
+          <SelectMenu
+            label="Digest time"
+            value={hour}
+            onChange={(h) => save(days, h)}
+            options={Array.from({ length: 24 }, (_, h) => ({ value: h, label: `${String(h).padStart(2, "0")}:00` }))}
+            width={120}
+          />
+        </div>
+        <div className="flex gap-1">
+          {presets.map((p) => (
+            <Button key={p.label} type="button" variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => save(p.days, hour)}>
+              {p.label}
+            </Button>
+          ))}
+        </div>
+        <p className={cn("w-full text-xs", error ? "text-red-300" : days.length === 0 ? "text-amber-300/90" : "text-zinc-500")}>
+          {error ?? `Sent ${describeDays(days)} at ${String(hour).padStart(2, "0")}:00, in the time zone above.`}
+        </p>
+      </div>
+    </motion.div>
   );
 }
 

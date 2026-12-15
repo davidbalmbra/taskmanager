@@ -61,6 +61,7 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
       timezone: getSetting("app.timezone"),
       serverTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       digestHour: getSetting("email.digestHour"),
+      digestDays: getSetting("email.digestDays"),
       events,
       previews: Object.fromEntries(
         (["assigned", "status", "comment", "digest", "invite", "reset"] as const).map((id) => {

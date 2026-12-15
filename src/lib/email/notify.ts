@@ -92,6 +92,11 @@ export function localNow(tz = timeZone(), at = new Date()) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
 }
 
+/** 0 = Sunday … 6 = Saturday, for a YYYY-MM-DD date. */
+export function weekday(date: string) {
+  return new Date(`${date}T00:00:00Z`).getUTCDay();
+}
+
 function addDays(date: string, n: number) {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -142,6 +147,7 @@ export function startDigestScheduler() {
       if (!getSetting("app.setupCompletedAt") || !getSetting("email.events").digest || !emailReady()) return;
       const { date, hour } = localNow();
       if (hour < getSetting("email.digestHour") || getSetting("email.lastDigest") === date) return;
+      if (!getSetting("email.digestDays").includes(weekday(date))) return;
       setSetting("email.lastDigest", date); // claim the day first so a slow send can't double up
       const n = await sendDigests(date);
       console.log(`[email] daily digest sent to ${n} people`);
