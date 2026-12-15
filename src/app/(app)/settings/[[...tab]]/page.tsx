@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getDb, schema } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
-import { listThemes, workspaceTheme } from "@/lib/themes";
+import { listThemes, themeForUser, workspaceTheme } from "@/lib/themes";
 import { listStatuses } from "@/lib/tasks";
 import { count } from "drizzle-orm";
 import { PageHeader } from "@/components/page-header";
@@ -40,7 +40,7 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
   let email = null;
   if (isAdmin) {
     const cfg = getSetting("email.config");
-    const b = brand();
+    const b = brand(themeForUser(user));
     const base = b.appUrl || "https://tasks.example.com";
     const samples = sampleData(base, me.name);
     const previewBrand = { ...b, appUrl: base };

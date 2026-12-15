@@ -8,7 +8,25 @@
 import { PRIORITY_META, type Priority } from "@/lib/task-meta";
 import type { TemplateId } from "./config-types";
 
-export type Brand = { appName: string; appUrl: string; accent: string; accent2: string };
+/** Colours for one email, taken from the recipient's theme so mail looks like the site. */
+export type EmailColors = {
+  scheme: "light" | "dark";
+  page: string;
+  card: string;
+  heading: string;
+  text: string;
+  secondary: string;
+  muted: string;
+  faint: string;
+  border: string;
+  soft: string;
+  onAccent: string;
+  accentText: string;
+  danger: string;
+  warning: string;
+};
+
+export type Brand = { appName: string; appUrl: string; accent: string; accent2: string; c: EmailColors };
 
 export type TaskRef = {
   title: string;
@@ -44,7 +62,7 @@ function formatDue(due: string | null) {
 
 function button(b: Brand, href: string, label: string) {
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 4px"><tr><td style="border-radius:10px;background:${b.accent};background-image:linear-gradient(135deg,${b.accent},${b.accent2})">
-<a href="${esc(href)}" style="display:inline-block;padding:12px 22px;font-weight:600;font-size:14px;color:#ffffff;text-decoration:none;border-radius:10px">${esc(label)}</a></td></tr></table>`;
+<a href="${esc(href)}" style="display:inline-block;padding:12px 22px;font-weight:600;font-size:14px;color:${b.c.onAccent};text-decoration:none;border-radius:10px">${esc(label)}</a></td></tr></table>`;
 }
 
 function pill(text: string, color: string) {
@@ -55,48 +73,49 @@ function taskCard(b: Brand, t: TaskRef) {
   const p = PRIORITY_META[t.priority];
   const due = formatDue(t.dueDate);
   const meta = [
-    `<span style="color:#71717a">${esc(t.projectName)}</span>`,
+    `<span style="color:${b.c.muted}">${esc(t.projectName)}</span>`,
     pill(p.label, p.color),
-    t.statusName ? pill(t.statusName, "#52525b") : "",
-    due ? `<span style="color:#52525b">Due ${esc(due)}</span>` : "",
+    t.statusName ? pill(t.statusName, b.c.secondary) : "",
+    due ? `<span style="color:${b.c.secondary}">Due ${esc(due)}</span>` : "",
   ].filter(Boolean).join(" &nbsp; ");
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0;border:1px solid #e4e4e7;border-left:4px solid ${b.accent};border-radius:12px">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0;border:1px solid ${b.c.border};border-left:4px solid ${b.accent};border-radius:12px">
 <tr><td style="padding:16px 18px">
-<a href="${esc(t.url)}" style="font-size:16px;font-weight:600;color:#18181b;text-decoration:none">${esc(t.title)}</a>
+<a href="${esc(t.url)}" style="font-size:16px;font-weight:600;color:${b.c.heading};text-decoration:none">${esc(t.title)}</a>
 <div style="margin-top:8px;font-size:13px;line-height:22px">${meta}</div>
-${t.description ? `<div style="margin-top:10px;font-size:14px;line-height:21px;color:#52525b;white-space:pre-wrap">${esc(excerpt(t.description))}</div>` : ""}
+${t.description ? `<div style="margin-top:10px;font-size:14px;line-height:21px;color:${b.c.secondary};white-space:pre-wrap">${esc(excerpt(t.description))}</div>` : ""}
 </td></tr></table>`;
 }
 
 function layout(b: Brand, o: { preheader: string; heading: string; body: string; footer?: string }) {
   const settingsUrl = `${b.appUrl}/settings/account`;
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(o.heading)}</title></head>
-<body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#18181b">
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="${b.c.scheme}"><meta name="supported-color-schemes" content="${b.c.scheme}"><title>${esc(o.heading)}</title></head>
+<body style="margin:0;padding:0;background:${b.c.page};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${b.c.heading}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(o.preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${b.c.page}"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
 <tr><td style="padding:0 4px 16px">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td style="width:30px;height:30px;border-radius:9px;background:${b.accent};background-image:linear-gradient(135deg,${b.accent},${b.accent2});color:#fff;font-weight:700;font-size:15px;text-align:center">✓</td>
-<td style="padding-left:10px;font-weight:600;font-size:15px;color:#18181b">${esc(b.appName)}</td>
+<td style="width:30px;height:30px;border-radius:9px;background:${b.accent};background-image:linear-gradient(135deg,${b.accent},${b.accent2});color:${b.c.onAccent};font-weight:700;font-size:15px;text-align:center">✓</td>
+<td style="padding-left:10px;font-weight:600;font-size:15px;color:${b.c.heading}">${esc(b.appName)}</td>
 </tr></table></td></tr>
-<tr><td style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06)">
+<tr><td style="background:${b.c.card};border:1px solid ${b.c.border};border-radius:16px;overflow:hidden">
 <div style="height:4px;background:${b.accent};background-image:linear-gradient(90deg,${b.accent},${b.accent2})"></div>
 <div style="padding:28px 28px 30px">
-<h1 style="margin:0 0 6px;font-size:20px;line-height:28px;font-weight:700;color:#18181b">${o.heading}</h1>
+<h1 style="margin:0 0 6px;font-size:20px;line-height:28px;font-weight:700;color:${b.c.heading}">${o.heading}</h1>
 ${o.body}
 </div></td></tr>
-<tr><td style="padding:18px 8px;font-size:12px;line-height:18px;color:#a1a1aa;text-align:center">
-${o.footer ?? `You're getting this because of your notification settings. <a href="${esc(settingsUrl)}" style="color:#71717a">Change them</a>.`}
+<tr><td style="padding:18px 8px;font-size:12px;line-height:18px;color:${b.c.faint};text-align:center">
+${o.footer ?? `You're getting this because of your notification settings. <a href="${esc(settingsUrl)}" style="color:${b.c.muted}">Change them</a>.`}
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
 
-const p = (html: string) => `<p style="margin:12px 0 0;font-size:15px;line-height:23px;color:#3f3f46">${html}</p>`;
+const para = (b: Brand) => (html: string) => `<p style="margin:12px 0 0;font-size:15px;line-height:23px;color:${b.c.text}">${html}</p>`;
 const textTask = (t: TaskRef) =>
   `${t.title}\n${t.projectName} · ${PRIORITY_META[t.priority].label}${t.statusName ? ` · ${t.statusName}` : ""}${t.dueDate ? ` · Due ${formatDue(t.dueDate)}` : ""}\n${t.url}`;
 
 export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K], b: Brand): Rendered {
+  const p = para(b);
   switch (id) {
     case "assigned": {
       const d = data as TemplateData["assigned"];
@@ -112,7 +131,7 @@ export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K
     }
     case "status": {
       const d = data as TemplateData["status"];
-      const move = d.from ? `${pill(d.from, "#71717a")} &nbsp;→&nbsp; ${pill(d.to, b.accent)}` : pill(d.to, b.accent);
+      const move = d.from ? `${pill(d.from, b.c.muted)} &nbsp;→&nbsp; ${pill(d.to, b.accent)}` : pill(d.to, b.accent);
       return {
         subject: `${d.task.title} → ${d.to}`,
         html: layout(b, {
@@ -125,15 +144,15 @@ export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K
     }
     case "comment": {
       const d = data as TemplateData["comment"];
-      const files = d.files ? `<div style="margin-top:8px;font-size:13px;color:#71717a">📎 ${d.files} file${d.files === 1 ? "" : "s"} attached</div>` : "";
+      const files = d.files ? `<div style="margin-top:8px;font-size:13px;color:${b.c.muted}">📎 ${d.files} file${d.files === 1 ? "" : "s"} attached</div>` : "";
       return {
         subject: `${d.actorName} commented on ${d.task.title}`,
         html: layout(b, {
           preheader: excerpt(d.comment || "New attachment", 120),
-          heading: `New comment on <span style="color:${b.accent}">${esc(d.task.title)}</span>`,
+          heading: `New comment on <span style="color:${b.c.accentText}">${esc(d.task.title)}</span>`,
           body:
             p(`<strong>${esc(d.actorName)}</strong> wrote:`) +
-            `<div style="margin:12px 0 0;padding:14px 16px;background:#f4f4f5;border-radius:4px 14px 14px 14px;font-size:15px;line-height:23px;color:#27272a;white-space:pre-wrap">${esc(excerpt(d.comment || "(attachment)", 1200))}${files}</div>` +
+            `<div style="margin:12px 0 0;padding:14px 16px;background:${b.c.soft};border-radius:4px 14px 14px 14px;font-size:15px;line-height:23px;color:${b.c.text};white-space:pre-wrap">${esc(excerpt(d.comment || "(attachment)", 1200))}${files}</div>` +
             button(b, d.task.url, "Reply"),
         }),
         text: `${d.actorName} commented on "${d.task.title}":\n\n${d.comment}\n\n${d.task.url}\n`,
@@ -142,11 +161,11 @@ export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K
     case "digest": {
       const d = data as TemplateData["digest"];
       const groups = [
-        ["Overdue", "#ef4444", d.overdue],
-        ["Due today", "#d97706", d.today],
-        ["Next few days", "#52525b", d.soon],
-        ["Later", "#52525b", d.later],
-        ["No due date", "#71717a", d.undated],
+        ["Overdue", b.c.danger, d.overdue],
+        ["Due today", b.c.warning, d.today],
+        ["Next few days", b.c.secondary, d.soon],
+        ["Later", b.c.secondary, d.later],
+        ["No due date", b.c.muted, d.undated],
       ] as const;
       const total = groups.reduce((n, [, , list]) => n + list.length, 0);
       const open = `${total} open task${total === 1 ? "" : "s"}`;
@@ -158,9 +177,9 @@ export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K
               .map((t) => {
                 const pm = PRIORITY_META[t.priority];
                 const due = formatDue(t.dueDate);
-                return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #f4f4f5"><tr>
-<td style="padding:10px 0;font-size:14px"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${pm.color};margin-right:8px"></span><a href="${esc(t.url)}" style="color:#18181b;text-decoration:none;font-weight:500">${esc(t.title)}</a><div style="padding-left:16px;font-size:12px;color:#a1a1aa">${esc(t.projectName)}</div></td>
-<td align="right" style="padding:10px 0;font-size:12px;color:#71717a;white-space:nowrap">${due ? esc(due) : ""}</td></tr></table>`;
+                return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid ${b.c.border}"><tr>
+<td style="padding:10px 0;font-size:14px"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${pm.color};margin-right:8px"></span><a href="${esc(t.url)}" style="color:${b.c.heading};text-decoration:none;font-weight:500">${esc(t.title)}</a><div style="padding-left:16px;font-size:12px;color:${b.c.faint}">${esc(t.projectName)}</div></td>
+<td align="right" style="padding:10px 0;font-size:12px;color:${b.c.muted};white-space:nowrap">${due ? esc(due) : ""}</td></tr></table>`;
               })
               .join("");
       return {
@@ -185,7 +204,7 @@ export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K
     case "invite": {
       const d = data as TemplateData["invite"];
       const list = d.projects.length
-        ? `<div style="margin:14px 0 0">${d.projects.map((n) => `<span style="display:inline-block;margin:0 6px 6px 0;padding:4px 10px;border-radius:999px;font-size:13px;color:#3f3f46;background:#f4f4f5">${esc(n)}</span>`).join("")}</div>`
+        ? `<div style="margin:14px 0 0">${d.projects.map((n) => `<span style="display:inline-block;margin:0 6px 6px 0;padding:4px 10px;border-radius:999px;font-size:13px;color:${b.c.text};background:${b.c.soft}">${esc(n)}</span>`).join("")}</div>`
         : "";
       return {
         subject: `${d.inviterName} invited you to ${b.appName}`,
@@ -196,7 +215,7 @@ export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K
             p(`<strong>${esc(d.inviterName)}</strong> invited you to join <strong>${esc(b.appName)}</strong>${d.role === "admin" ? " as an admin" : ""}. Choose your name and password to get started.`) +
             (d.projects.length ? p(`You'll be added to:`) + list : "") +
             button(b, d.url, "Accept invitation") +
-            `<p style="margin:14px 0 0;font-size:13px;line-height:20px;color:#a1a1aa">The link works once and expires in ${d.expiresDays} days. Your sign-in email will be ${esc(d.email)}.</p>`,
+            `<p style="margin:14px 0 0;font-size:13px;line-height:20px;color:${b.c.faint}">The link works once and expires in ${d.expiresDays} days. Your sign-in email will be ${esc(d.email)}.</p>`,
           footer: `You're getting this because an admin invited ${esc(d.email)} to ${esc(b.appName)}. If you weren't expecting it, you can ignore it.`,
         }),
         text: `${d.inviterName} invited you to join ${b.appName}.${d.projects.length ? `\nProjects: ${d.projects.join(", ")}` : ""}\n\nAccept and choose your password: ${d.url}\n\nThe link works once and expires in ${d.expiresDays} days.\n`,
@@ -212,7 +231,7 @@ export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K
           body:
             p(`Hi ${esc(first(d.recipientName))}, ${esc(d.actorName)} sent you a link to set a new password for ${esc(b.appName)}.`) +
             button(b, d.url, "Set new password") +
-            `<p style="margin:14px 0 0;font-size:13px;line-height:20px;color:#a1a1aa">The link works once and expires in ${d.expiresHours} hours. Signing in with the new password signs you out everywhere else.</p>`,
+            `<p style="margin:14px 0 0;font-size:13px;line-height:20px;color:${b.c.faint}">The link works once and expires in ${d.expiresHours} hours. Signing in with the new password signs you out everywhere else.</p>`,
           footer: `If you didn't expect this, you can ignore it. Your current password still works until the link is used.`,
         }),
         text: `Hi ${first(d.recipientName)},\n\n${d.actorName} sent you a link to set a new ${b.appName} password:\n${d.url}\n\nIt works once and expires in ${d.expiresHours} hours.\n`,

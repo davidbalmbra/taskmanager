@@ -1,9 +1,10 @@
 import "server-only";
 import nodemailer from "nodemailer";
-import { desc, lt } from "drizzle-orm";
+import { desc, eq, lt } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
-import { workspaceTheme } from "@/lib/themes";
+import { themeForUser, workspaceTheme } from "@/lib/themes";
+import type { Theme } from "@/lib/themes/types";
 import type { EmailConfig, TemplateId } from "./config-types";
 import { renderTemplate, type Brand, type TemplateData } from "./templates";
 
@@ -11,10 +12,53 @@ export function appUrl() {
   return getSetting("app.url").replace(/\/+$/, "");
 }
 
-/** Email colours follow the workspace theme's accent. */
-export function brand(): Brand {
-  const t = workspaceTheme();
-  return { appName: getSetting("app.name"), appUrl: appUrl(), accent: t.colors.accent["500"], accent2: t.colors.accent2["500"] };
+/** Mail clients want plain 6-digit hex (templates append alpha to some colours). */
+function hex6(c: string) {
+  const h = c.replace("#", "");
+  if (h.length === 3) return "#" + [...h].map((x) => x + x).join("");
+  return "#" + h.slice(0, 6);
+}
+
+/**
+ * Email colours follow the recipient's theme, the same one they see on the site.
+ * Pass no theme for the workspace default.
+ */
+export function brand(theme: Theme = workspaceTheme()): Brand {
+  const { neutral: n, accent, accent2, onAccent, danger } = theme.colors;
+  const dark = theme.mode === "dark";
+  return {
+    appName: getSetting("app.name"),
+    appUrl: appUrl(),
+    accent: hex6(accent["500"]),
+    accent2: hex6(accent2["500"]),
+    c: {
+      scheme: theme.mode,
+      // Dark themes sit a card on the darkest shade; light ones lift a white-ish card off a grey page.
+      page: hex6(dark ? n["950"] : n["900"]),
+      card: hex6(dark ? n["900"] : n["950"]),
+      heading: hex6(n["50"]),
+      text: hex6(n["200"]),
+      secondary: hex6(n["300"]),
+      muted: hex6(n["400"]),
+      faint: hex6(n["500"]),
+      border: hex6(n["800"]),
+      soft: hex6(dark ? n["800"] : n["900"]),
+      onAccent: hex6(onAccent),
+      accentText: hex6(dark ? accent["300"] : accent["600"]),
+      danger: hex6(danger ?? (dark ? "#f87171" : "#dc2626")),
+      warning: dark ? "#fbbf24" : "#d97706",
+    },
+  };
+}
+
+/** The theme a recipient sees on the site, found by their email address. */
+function themeForEmail(to: string) {
+  const u = getDb()
+    .select({ id: schema.users.id, email: schema.users.email, name: schema.users.name, role: schema.users.role })
+    .from(schema.users)
+    .where(eq(schema.users.email, to.toLowerCase()))
+    .get();
+  return themeForUser(u ?? null);
 }
 
 export function emailReady(cfg = getSetting("email.config")) {
@@ -75,7 +119,7 @@ function log(entry: typeof schema.emailLog.$inferInsert) {
  * so a broken provider never breaks the action that triggered the email.
  */
 export async function sendTemplate<K extends TemplateId>(to: string, id: K, data: TemplateData[K], cfg = getSetting("email.config")): Promise<{ ok: boolean; error?: string }> {
-  const msg = renderTemplate(id, data, brand());
+  const msg = renderTemplate(id, data, brand(themeForEmail(to)));
   if (!emailReady(cfg)) {
     log({ to, subject: msg.subject, template: id, status: "skipped", error: "Email isn't set up" });
     return { ok: false, error: "Email isn't set up yet." };
