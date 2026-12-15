@@ -2,6 +2,7 @@
 
 import { animate, motion, useInView, useMotionValue, useTransform, type HTMLMotionProps } from "motion/react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { cn } from "./ui";
 
 export const spring = { type: "spring", stiffness: 260, damping: 24 } as const;
 
@@ -122,7 +123,7 @@ export function Aurora() {
 }
 
 /** Wraps a form error so it shakes in and out. */
-export function FormError({ message }: { message?: string | null }) {
+export function FormError({ message, className }: { message?: string | null; className?: string }) {
   if (!message) return null;
   return (
     <motion.p
@@ -130,7 +131,7 @@ export function FormError({ message }: { message?: string | null }) {
       initial={{ opacity: 0, x: 0 }}
       animate={{ opacity: 1, x: [0, -8, 8, -6, 6, -3, 0] }}
       transition={{ duration: 0.45 }}
-      className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-300"
+      className={cn("rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-300", className)}
       role="alert"
     >
       {message}

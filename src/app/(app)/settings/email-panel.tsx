@@ -217,7 +217,7 @@ function ProviderSection(props: EmailPanelProps) {
         </Button>
         <SavedNote message={result?.message} />
       </div>
-      <FormError message={result?.error} />
+      <FormError message={result?.error} className="mt-4" />
     </Section>
   );
 }
