@@ -15,7 +15,8 @@ import {
 } from "@/app/actions/tasks";
 import { Avatar, Button, Input, Label, Select, Textarea, cn } from "@/components/ui";
 import { FormError, Spinner } from "@/components/motion";
-import { AssigneePicker, DoneCheck, PriorityIcon, StatusDot, type MemberLite, type StatusLite } from "./bits";
+import { DoneCheck, PriorityIcon, StatusDot, type MemberLite, type StatusLite } from "./bits";
+import { AssigneeMenu } from "./assignee-menu";
 import { FileDrop } from "./file-drop";
 
 const noop = () => () => {};
@@ -148,7 +149,7 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
           </Prop>
           {!personal && (
             <Prop label="Assignees">
-              <AssigneePicker members={members} value={detail.assigneeIds} onChange={(ids) => save({ assigneeIds: ids })} />
+              <AssigneeMenu members={members} value={detail.assigneeIds} onChange={(ids) => save({ assigneeIds: ids })} />
             </Prop>
           )}
           <Prop label="Created">

@@ -102,31 +102,3 @@ export function DoneCheck({ done, onToggle, disabled, statusColor }: { done: boo
     </motion.button>
   );
 }
-
-/** Toggle-chips for choosing assignees. */
-export function AssigneePicker({ members, value, onChange }: { members: MemberLite[]; value: number[]; onChange: (ids: number[]) => void }) {
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {members.map((m) => {
-        const on = value.includes(m.id);
-        return (
-          <motion.button
-            type="button"
-            key={m.id}
-            whileTap={{ scale: 0.92 }}
-            onClick={() => onChange(on ? value.filter((v) => v !== m.id) : [...value, m.id])}
-            className={cn(
-              "flex cursor-pointer items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 text-xs transition-colors",
-              on ? "border-violet-400/50 bg-violet-500/15 text-white" : "border-white/10 text-zinc-400 hover:border-white/20 hover:text-zinc-200",
-            )}
-            aria-pressed={on}
-          >
-            <Avatar name={m.name} size={20} />
-            {m.name.split(" ")[0]}
-            {on && <Check size={11} className="text-violet-300" />}
-          </motion.button>
-        );
-      })}
-    </div>
-  );
-}

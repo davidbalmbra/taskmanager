@@ -10,8 +10,9 @@ import { PRIORITIES, PRIORITY_META, type Priority } from "@/lib/task-meta";
 import { createTaskAction, toggleTaskDoneAction, updateTaskAction } from "@/app/actions/tasks";
 import { Button, Card, Input, Select, cn } from "@/components/ui";
 import { Spinner } from "@/components/motion";
-import { AvatarStack, DoneCheck, DueChip, PriorityIcon, StatusDot, StatusPill, type MemberLite, type StatusLite } from "./bits";
+import { DoneCheck, DueChip, PriorityIcon, StatusDot, StatusPill, type MemberLite, type StatusLite } from "./bits";
 import { NewTaskModal } from "./new-task-modal";
+import { AssigneeMenu } from "./assignee-menu";
 
 type Props = {
   projectId: string;
@@ -24,12 +25,12 @@ type Props = {
   /** A personal list: no assignees anywhere. */
   personal?: boolean;
 };
-type Patch = { id: string; statusId: number | null };
+type Patch = { id: string } & Partial<Pick<TaskListItem, "statusId" | "priority" | "assigneeIds">>;
 
 export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath = `/projects/${projectId}`, personal = false }: Props) {
   const router = useRouter();
   const [, start] = useTransition();
-  const [optimistic, apply] = useOptimistic(tasks, (list, p: Patch) => list.map((t) => (t.id === p.id ? { ...t, statusId: p.statusId } : t)));
+  const [optimistic, apply] = useOptimistic(tasks, (list, p: Patch) => list.map((t) => (t.id === p.id ? { ...t, ...p } : t)));
 
   // Rows someone else just changed get a short glow.
   const [flashes, setFlashes] = useState<Record<string, number>>({});
@@ -73,6 +74,18 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
     start(async () => {
       apply({ id, statusId });
       await updateTaskAction(id, { statusId });
+    });
+
+  const setTaskPriority = (id: string, priority: Priority) =>
+    start(async () => {
+      apply({ id, priority });
+      await updateTaskAction(id, { priority });
+    });
+
+  const setAssignees = (id: string, assigneeIds: number[]) =>
+    start(async () => {
+      apply({ id, assigneeIds });
+      await updateTaskAction(id, { assigneeIds });
     });
 
   const toggle = (t: TaskListItem) =>
@@ -181,6 +194,8 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
                               onOpen={() => open(t.id)}
                               onToggle={() => toggle(t)}
                               onStatus={(sid) => setStatus(t.id, sid)}
+                              onPriority={(p) => setTaskPriority(t.id, p)}
+                              onAssignees={personal ? undefined : (ids) => setAssignees(t.id, ids)}
                             />
                           ))}
                         </AnimatePresence>
@@ -213,8 +228,11 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
 }
 
 function TaskRow({
-  task, status, statuses, members, done, onOpen, onToggle, onStatus, flash,
+  task, status, statuses, members, done, onOpen, onToggle, onStatus, onPriority, onAssignees, flash,
 }: {
+  onPriority: (p: Priority) => void;
+  /** Absent on personal lists, which have no assignees. */
+  onAssignees?: (ids: number[]) => void;
   flash?: number;
   task: TaskListItem;
   status: StatusLite;
@@ -234,7 +252,7 @@ function TaskRow({
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ type: "spring", stiffness: 400, damping: 34 }}
       onClick={onOpen}
-      className="group relative flex cursor-pointer items-center gap-3 border-b border-white/[0.04] px-4 py-2.5 last:border-b-0 hover:bg-white/[0.03]"
+      className="group relative flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-white/[0.04] px-4 py-2.5 last:border-b-0 hover:bg-white/[0.03]"
     >
       {flash && (
         <motion.span
@@ -247,16 +265,28 @@ function TaskRow({
         />
       )}
       <DoneCheck done={done} onToggle={onToggle} statusColor={done ? status.color : undefined} />
-      <PriorityIcon p={task.priority} />
-      <span className={cn("min-w-0 flex-1 truncate text-sm transition-colors", done ? "text-zinc-500 line-through" : "text-zinc-100")}>{task.title}</span>
+      <span className="relative flex shrink-0 rounded-md p-0.5 transition-colors hover:bg-white/[0.08]" onClick={(e) => e.stopPropagation()}>
+        <PriorityIcon p={task.priority} />
+        <select
+          value={task.priority}
+          onChange={(e) => onPriority(e.target.value as Priority)}
+          className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0 [&>option]:bg-zinc-900 [&>option]:text-zinc-100"
+          aria-label="Change priority"
+          title={`${PRIORITY_META[task.priority].label} priority`}
+        >
+          {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_META[p].label}</option>)}
+        </select>
+      </span>
+      <span className={cn("min-w-0 flex-1 truncate text-sm transition-colors max-sm:basis-[calc(100%-4.5rem)]", done ? "text-zinc-500 line-through" : "text-zinc-100")}>{task.title}</span>
+      <span className="flex items-center gap-3 max-sm:w-full max-sm:justify-end">
       <span className="hidden items-center gap-3 text-xs text-zinc-500 sm:flex">
         {task.commentCount > 0 && <span className="flex items-center gap-1"><MessageSquare size={12} /> {task.commentCount}</span>}
         {task.attachmentCount > 0 && <span className="flex items-center gap-1"><Paperclip size={12} /> {task.attachmentCount}</span>}
       </span>
       <DueChip due={task.dueDate} done={done} />
-      <AvatarStack ids={task.assigneeIds} members={members} size={22} />
+      {onAssignees && <span className="shrink-0" onClick={(e) => e.stopPropagation()}><AssigneeMenu variant="compact" members={members} value={task.assigneeIds} onChange={onAssignees} /></span>}
       <span className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
-        <StatusPill status={status} className="w-28 justify-start transition-[filter] hover:brightness-125" />
+        <StatusPill status={status} className="w-24 justify-start sm:w-28 transition-[filter] hover:brightness-125" />
         <select
           value={task.statusId ?? ""}
           onChange={(e) => onStatus(Number(e.target.value))}
@@ -265,6 +295,7 @@ function TaskRow({
         >
           {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
+      </span>
       </span>
     </motion.li>
   );

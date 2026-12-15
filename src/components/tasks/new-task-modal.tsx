@@ -8,7 +8,8 @@ import { PRIORITIES, PRIORITY_META, type Priority } from "@/lib/task-meta";
 import { Modal } from "@/components/modal";
 import { Button, Input, Label, Select, Textarea, cn } from "@/components/ui";
 import { FormError, Spinner } from "@/components/motion";
-import { AssigneePicker, PriorityIcon, type MemberLite, type StatusLite } from "./bits";
+import { PriorityIcon, type MemberLite, type StatusLite } from "./bits";
+import { AssigneeMenu } from "./assignee-menu";
 import { FileDrop } from "./file-drop";
 
 type Props = {
@@ -95,7 +96,7 @@ function NewTaskForm({ onClose, projectId, statuses, members, personal, initialS
       {!personal && (
         <div>
           <Label>Assignees</Label>
-          <AssigneePicker members={members} value={assignees} onChange={setAssignees} />
+          <AssigneeMenu members={members} value={assignees} onChange={setAssignees} />
         </div>
       )}
       <div>

@@ -203,3 +203,20 @@ export function listMyTasks(user: SessionUser): MyTask[] {
     dueDate: t.dueDate,
   }));
 }
+
+/** Open (not done) task counts per project, for the sidebar badges. */
+export function openTaskCounts(projectIds: string[]): Record<string, number> {
+  if (!projectIds.length) return {};
+  const doneIds = new Set(listStatuses().filter((s) => s.isDone).map((s) => s.id));
+  const rows = getDb()
+    .select({ projectId: schema.tasks.projectId, statusId: schema.tasks.statusId })
+    .from(schema.tasks)
+    .where(inArray(schema.tasks.projectId, projectIds))
+    .all();
+  const counts: Record<string, number> = {};
+  for (const r of rows) {
+    if (r.statusId !== null && doneIds.has(r.statusId)) continue;
+    counts[r.projectId] = (counts[r.projectId] ?? 0) + 1;
+  }
+  return counts;
+}
