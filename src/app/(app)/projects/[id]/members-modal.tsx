@@ -9,7 +9,7 @@ import { Spinner } from "@/components/motion";
 import { addMemberAction, removeMemberAction, setMemberRoleAction } from "@/app/actions/projects";
 
 type Role = "admin" | "member";
-export type Member = { id: number; name: string; email: string; projectRole: Role; workspaceAdmin: boolean };
+export type Member = { id: number; name: string; email: string; projectRole: Role | "workspace" };
 export type Candidate = { id: number; name: string; email: string };
 
 export function MembersButton({
@@ -53,7 +53,7 @@ function MembersList({ projectId, members, candidates, canManage, meId }: { proj
   return (
     <div>
       <p className="mb-4 text-sm text-zinc-400">
-        Only members can see this project. <span className="text-zinc-300">Project admins</span> can edit the project and manage members. Workspace admins can always see every project.
+        Only members can see this project. <span className="text-zinc-300">Project admins</span> can edit the project and manage members. Workspace admins are always members of every project.
       </p>
 
       <ul className="-mx-2 max-h-80 space-y-1 overflow-y-auto">
@@ -72,15 +72,16 @@ function MembersList({ projectId, members, candidates, canManage, meId }: { proj
                 <p className="flex items-center gap-1.5 truncate text-sm">
                   {m.name}
                   {m.id === meId && <span className="text-xs text-zinc-500">(you)</span>}
-                  {m.workspaceAdmin && <span title="Workspace admin"><ShieldCheck size={12} className="text-violet-300" /></span>}
                 </p>
                 <p className="truncate text-xs text-zinc-500">{m.email}</p>
               </div>
-              {canManage ? (
+              {m.projectRole === "workspace" ? (
+                <Badge className="bg-violet-500/15 text-violet-300" ><ShieldCheck size={11} /> Workspace admin</Badge>
+              ) : canManage ? (
                 <>
                   <div className="w-36 shrink-0">
                     <Select
-                      value={m.projectRole}
+                      value={m.projectRole as Role}
                       disabled={pending}
                       onChange={(e) => start(() => setMemberRoleAction(projectId, m.id, e.target.value as Role))}
                       className="py-1.5 text-xs"

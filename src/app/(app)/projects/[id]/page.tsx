@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { Archive, ListTodo } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { canManageProject, canSeeProject } from "@/lib/access";
+import { canManageProject, canSeeProject, listProjectMembers } from "@/lib/access";
 import { getDb, schema } from "@/lib/db";
 import { Card } from "@/components/ui";
 import { FadeIn } from "@/components/motion";
@@ -20,25 +20,12 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   const project = db.select().from(schema.projects).where(eq(schema.projects.id, id)).get();
   if (!project) notFound();
 
-  const members = db
-    .select({
-      id: schema.users.id,
-      name: schema.users.name,
-      email: schema.users.email,
-      projectRole: schema.projectMembers.role,
-      userRole: schema.users.role,
-    })
-    .from(schema.projectMembers)
-    .innerJoin(schema.users, eq(schema.projectMembers.userId, schema.users.id))
-    .where(eq(schema.projectMembers.projectId, id))
-    .orderBy(asc(schema.users.name))
-    .all()
-    .map(({ userRole, ...m }) => ({ ...m, workspaceAdmin: userRole === "admin" }));
+  const members = listProjectMembers(id);
 
   const canManage = canManageProject(user, id);
   const candidates = canManage
     ? db.select({ id: schema.users.id, name: schema.users.name, email: schema.users.email })
-        .from(schema.users).where(eq(schema.users.active, true)).orderBy(asc(schema.users.name)).all()
+        .from(schema.users).where(and(eq(schema.users.active, true), eq(schema.users.role, "user"))).orderBy(asc(schema.users.name)).all()
     : [];
 
   return (
