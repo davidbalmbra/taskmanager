@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { Readable } from "node:stream";
 import { eq } from "drizzle-orm";
+import { isUuid } from "@/lib/ids";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb, schema } from "@/lib/db";
 import { getTaskForUser } from "@/lib/tasks";
@@ -13,7 +14,8 @@ const INLINE = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "a
 export async function GET(request: Request, ctx: RouteContext<"/api/attachments/[id]">) {
   const user = await getCurrentUser();
   if (!user) return new Response("Unauthorized", { status: 401 });
-  const id = Number((await ctx.params).id);
+  const { id } = await ctx.params;
+  if (!isUuid(id)) return new Response("Not found", { status: 404 });
   const a = getDb().select().from(schema.attachments).where(eq(schema.attachments.id, id)).get();
   if (!a || !getTaskForUser(user, a.taskId)) return new Response("Not found", { status: 404 });
 

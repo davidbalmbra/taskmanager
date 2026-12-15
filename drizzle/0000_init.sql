@@ -1,7 +1,7 @@
 CREATE TABLE `activity` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`project_id` integer,
-	`task_id` integer,
+	`project_id` text,
+	`task_id` text,
 	`user_id` integer,
 	`type` text NOT NULL,
 	`data` text DEFAULT '{}' NOT NULL,
@@ -14,8 +14,8 @@ CREATE TABLE `activity` (
 CREATE INDEX `activity_task_idx` ON `activity` (`task_id`);--> statement-breakpoint
 CREATE INDEX `activity_project_idx` ON `activity` (`project_id`);--> statement-breakpoint
 CREATE TABLE `attachments` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`task_id` integer NOT NULL,
+	`id` text PRIMARY KEY NOT NULL,
+	`task_id` text NOT NULL,
 	`comment_id` integer,
 	`user_id` integer,
 	`file_name` text NOT NULL,
@@ -31,7 +31,7 @@ CREATE TABLE `attachments` (
 CREATE INDEX `attachments_task_idx` ON `attachments` (`task_id`);--> statement-breakpoint
 CREATE TABLE `comments` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`task_id` integer NOT NULL,
+	`task_id` text NOT NULL,
 	`user_id` integer,
 	`body` text NOT NULL,
 	`created_at` integer DEFAULT (unixepoch()) NOT NULL,
@@ -41,9 +41,20 @@ CREATE TABLE `comments` (
 );
 --> statement-breakpoint
 CREATE INDEX `comments_task_idx` ON `comments` (`task_id`);--> statement-breakpoint
+CREATE TABLE `email_log` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`to` text NOT NULL,
+	`subject` text NOT NULL,
+	`template` text NOT NULL,
+	`status` text NOT NULL,
+	`error` text,
+	`created_at` integer DEFAULT (unixepoch()) NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE `project_members` (
-	`project_id` integer NOT NULL,
+	`project_id` text NOT NULL,
 	`user_id` integer NOT NULL,
+	`role` text DEFAULT 'member' NOT NULL,
 	`created_at` integer DEFAULT (unixepoch()) NOT NULL,
 	PRIMARY KEY(`project_id`, `user_id`),
 	FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON UPDATE no action ON DELETE cascade,
@@ -52,17 +63,20 @@ CREATE TABLE `project_members` (
 --> statement-breakpoint
 CREATE INDEX `project_members_user_idx` ON `project_members` (`user_id`);--> statement-breakpoint
 CREATE TABLE `projects` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`description` text DEFAULT '' NOT NULL,
 	`color` text DEFAULT 'violet' NOT NULL,
 	`icon` text DEFAULT 'folder' NOT NULL,
 	`archived` integer DEFAULT false NOT NULL,
+	`personal_owner_id` integer,
 	`created_by_id` integer,
 	`created_at` integer DEFAULT (unixepoch()) NOT NULL,
+	FOREIGN KEY (`personal_owner_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`created_by_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
+CREATE UNIQUE INDEX `projects_personal_owner_id_unique` ON `projects` (`personal_owner_id`);--> statement-breakpoint
 CREATE TABLE `sessions` (
 	`id` text PRIMARY KEY NOT NULL,
 	`user_id` integer NOT NULL,
@@ -88,7 +102,7 @@ CREATE TABLE `statuses` (
 );
 --> statement-breakpoint
 CREATE TABLE `task_assignees` (
-	`task_id` integer NOT NULL,
+	`task_id` text NOT NULL,
 	`user_id` integer NOT NULL,
 	PRIMARY KEY(`task_id`, `user_id`),
 	FOREIGN KEY (`task_id`) REFERENCES `tasks`(`id`) ON UPDATE no action ON DELETE cascade,
@@ -97,8 +111,8 @@ CREATE TABLE `task_assignees` (
 --> statement-breakpoint
 CREATE INDEX `task_assignees_user_idx` ON `task_assignees` (`user_id`);--> statement-breakpoint
 CREATE TABLE `tasks` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`project_id` integer NOT NULL,
+	`id` text PRIMARY KEY NOT NULL,
+	`project_id` text NOT NULL,
 	`title` text NOT NULL,
 	`description` text DEFAULT '' NOT NULL,
 	`status_id` integer,
@@ -121,6 +135,8 @@ CREATE TABLE `users` (
 	`password_hash` text NOT NULL,
 	`role` text DEFAULT 'user' NOT NULL,
 	`active` integer DEFAULT true NOT NULL,
+	`theme` text,
+	`notify_prefs` text,
 	`created_at` integer DEFAULT (unixepoch()) NOT NULL,
 	`last_login_at` integer
 );

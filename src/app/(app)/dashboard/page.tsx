@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { and, count, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
-import { AlertTriangle, CheckCircle2, FolderKanban, ListTodo, Sparkles } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FolderKanban, ListTodo, Sparkles, UserRound } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { getDb, schema } from "@/lib/db";
 import { listVisibleProjects } from "@/lib/access";
@@ -38,7 +38,8 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
   const done = stat(doneIds.length ? inArray(schema.tasks.statusId, doneIds) : sql`0`);
 
   const myTasks = listMyTasks(user);
-  const projectIcons = Object.fromEntries(projects.map((p) => [p.id, <ProjectIcon key={p.id} name={p.icon} size={10} />]));
+  const projectIcons: Record<string, React.ReactNode> = Object.fromEntries(projects.map((p) => [p.id, <ProjectIcon key={p.id} name={p.icon} size={10} />]));
+  for (const t of myTasks) if (t.personal) projectIcons[t.projectId] = <UserRound size={10} />;
 
   const cards = [
     { label: "Projects", value: projects.length, icon: FolderKanban, c: "violet" },

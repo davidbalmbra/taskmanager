@@ -1,4 +1,5 @@
 import "server-only";
+import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
@@ -17,8 +18,26 @@ const DEFAULT_STATUSES = [
   { name: "Done", color: "emerald", position: 3, isDone: true, isDefault: false },
 ];
 
+/**
+ * Databases from before projects and tasks were keyed on UUIDs can't be migrated
+ * in place. Move such a file aside (kept as a backup) so the app starts fresh.
+ */
+function setAsidePreUuidDb() {
+  if (!fs.existsSync(DB_PATH)) return;
+  const probe = new Database(DB_PATH, { readonly: true });
+  const idType = (probe.prepare("select type from pragma_table_info('projects') where name = 'id'").get() as { type?: string } | undefined)?.type;
+  probe.close();
+  if (!idType || idType.toLowerCase() !== "integer") return;
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  for (const suffix of ["", "-wal", "-shm"]) {
+    if (fs.existsSync(DB_PATH + suffix)) fs.renameSync(DB_PATH + suffix, `${DB_PATH}.pre-uuid-${stamp}.bak${suffix}`);
+  }
+  console.warn(`[db] Older database moved to ${DB_PATH}.pre-uuid-${stamp}.bak. Starting fresh: run the setup wizard again.`);
+}
+
 function open(): DB {
   ensureDataDirs();
+  setAsidePreUuidDb();
   const sqlite = new Database(DB_PATH);
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");

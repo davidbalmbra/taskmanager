@@ -3,6 +3,8 @@ import { requireAdmin } from "@/lib/auth";
 import { getDb, schema } from "@/lib/db";
 import { PageHeader } from "@/components/page-header";
 import { UsersTable } from "./users-table";
+import { emailReady } from "@/lib/email/send";
+import { getSetting } from "@/lib/settings";
 
 export const metadata = { title: "Users" };
 
@@ -26,7 +28,7 @@ export default async function UsersPage() {
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader title="Users" subtitle="Add people, set roles and control who can sign in." />
-      <UsersTable users={rows} meId={me.id} />
+      <UsersTable users={rows} meId={me.id} canWelcome={emailReady() && getSetting("email.events").welcome} />
     </div>
   );
 }

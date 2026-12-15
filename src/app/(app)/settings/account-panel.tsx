@@ -5,8 +5,15 @@ import { FormError, Spinner } from "@/components/motion";
 import { useFormAction } from "@/components/use-form-action";
 import { changePasswordAction, updateProfileAction } from "@/app/actions/settings";
 import { Section, SavedNote } from "./section";
+import { useState, useTransition } from "react";
+import { motion } from "motion/react";
+import { Toggle } from "@/components/toggle";
+import { setMyNotifyPrefAction } from "@/app/actions/email";
+import { TEMPLATE_INFO, type NotifyPrefs } from "@/lib/email/config-types";
 
-export function AccountPanel({ me }: { me: { name: string; email: string } }) {
+type Notify = { prefs: NotifyPrefs; emailOn: boolean; events: Record<keyof NotifyPrefs, boolean> };
+
+export function AccountPanel({ me, notify }: { me: { name: string; email: string }; notify: Notify }) {
   const [profile, onProfile, savingProfile] = useFormAction(updateProfileAction);
   const [pw, onPw, savingPw] = useFormAction(changePasswordAction);
   return (
@@ -42,6 +49,42 @@ export function AccountPanel({ me }: { me: { name: string; email: string } }) {
           </div>
         </form>
       </Section>
+      <NotifySection {...notify} />
     </>
+  );
+}
+
+function NotifySection({ prefs, emailOn, events }: Notify) {
+  const [state, setState] = useState(prefs);
+  const [, start] = useTransition();
+  const kinds = (Object.keys(prefs) as (keyof NotifyPrefs)[]).filter((k) => events[k]);
+  return (
+    <Section
+      title="Email notifications"
+      text={emailOn ? "Pick which emails you get. You're never emailed about your own changes." : "Email isn't set up for this workspace yet, but you can choose now for when it is."}
+    >
+      {kinds.length === 0 ? (
+        <p className="text-sm text-zinc-500">Your admin has turned off all task emails.</p>
+      ) : (
+        <ul className="space-y-4">
+          {kinds.map((k, i) => (
+            <motion.li key={k} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04 }} className="flex items-center gap-4">
+              <Toggle
+                checked={state[k]}
+                onChange={(v) => {
+                  setState((s) => ({ ...s, [k]: v }));
+                  start(async () => void (await setMyNotifyPrefAction(k, v)));
+                }}
+                label=""
+              />
+              <div>
+                <p className="text-sm font-medium">{TEMPLATE_INFO[k].label}</p>
+                <p className="text-xs text-zinc-500">{TEMPLATE_INFO[k].text}</p>
+              </div>
+            </motion.li>
+          ))}
+        </ul>
+      )}
+    </Section>
   );
 }

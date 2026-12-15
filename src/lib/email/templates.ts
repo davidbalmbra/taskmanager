@@ -1,0 +1,237 @@
+/**
+ * Email templates. Plain functions that return subject, HTML and text, so they
+ * can be previewed in Settings and sent by any provider.
+ *
+ * The HTML uses tables and inline styles because many mail clients ignore
+ * <style> blocks and modern CSS.
+ */
+import { PRIORITY_META, type Priority } from "@/lib/task-meta";
+import type { TemplateId } from "./config-types";
+
+export type Brand = { appName: string; appUrl: string; accent: string; accent2: string };
+
+export type TaskRef = {
+  title: string;
+  url: string;
+  projectName: string;
+  priority: Priority;
+  dueDate: string | null;
+  statusName?: string | null;
+  description?: string;
+};
+
+export type TemplateData = {
+  assigned: { recipientName: string; actorName: string; task: TaskRef };
+  status: { recipientName: string; actorName: string; task: TaskRef; from: string | null; to: string };
+  comment: { recipientName: string; actorName: string; task: TaskRef; comment: string; files: number };
+  digest: { recipientName: string; overdue: TaskRef[]; today: TaskRef[]; soon: TaskRef[] };
+  welcome: { recipientName: string; actorName: string; email: string };
+  test: { recipientName: string };
+};
+
+export type Rendered = { subject: string; html: string; text: string };
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const first = (name: string) => name.split(" ")[0] || name;
+const excerpt = (s: string, n = 280) => (s.length > n ? s.slice(0, n).trimEnd() + "…" : s);
+
+function formatDue(due: string | null) {
+  if (!due) return null;
+  const [y, m, d] = due.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+function button(b: Brand, href: string, label: string) {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 4px"><tr><td style="border-radius:10px;background:${b.accent};background-image:linear-gradient(135deg,${b.accent},${b.accent2})">
+<a href="${esc(href)}" style="display:inline-block;padding:12px 22px;font-weight:600;font-size:14px;color:#ffffff;text-decoration:none;border-radius:10px">${esc(label)}</a></td></tr></table>`;
+}
+
+function pill(text: string, color: string) {
+  return `<span style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;color:${color};background:${color}1f;border:1px solid ${color}40">${esc(text)}</span>`;
+}
+
+function taskCard(b: Brand, t: TaskRef) {
+  const p = PRIORITY_META[t.priority];
+  const due = formatDue(t.dueDate);
+  const meta = [
+    `<span style="color:#71717a">${esc(t.projectName)}</span>`,
+    pill(p.label, p.color),
+    t.statusName ? pill(t.statusName, "#52525b") : "",
+    due ? `<span style="color:#52525b">Due ${esc(due)}</span>` : "",
+  ].filter(Boolean).join(" &nbsp; ");
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0;border:1px solid #e4e4e7;border-left:4px solid ${b.accent};border-radius:12px">
+<tr><td style="padding:16px 18px">
+<a href="${esc(t.url)}" style="font-size:16px;font-weight:600;color:#18181b;text-decoration:none">${esc(t.title)}</a>
+<div style="margin-top:8px;font-size:13px;line-height:22px">${meta}</div>
+${t.description ? `<div style="margin-top:10px;font-size:14px;line-height:21px;color:#52525b;white-space:pre-wrap">${esc(excerpt(t.description))}</div>` : ""}
+</td></tr></table>`;
+}
+
+function layout(b: Brand, o: { preheader: string; heading: string; body: string; footer?: string }) {
+  const settingsUrl = `${b.appUrl}/settings/account`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(o.heading)}</title></head>
+<body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#18181b">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(o.preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td style="padding:0 4px 16px">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td style="width:30px;height:30px;border-radius:9px;background:${b.accent};background-image:linear-gradient(135deg,${b.accent},${b.accent2});color:#fff;font-weight:700;font-size:15px;text-align:center">✓</td>
+<td style="padding-left:10px;font-weight:600;font-size:15px;color:#18181b">${esc(b.appName)}</td>
+</tr></table></td></tr>
+<tr><td style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06)">
+<div style="height:4px;background:${b.accent};background-image:linear-gradient(90deg,${b.accent},${b.accent2})"></div>
+<div style="padding:28px 28px 30px">
+<h1 style="margin:0 0 6px;font-size:20px;line-height:28px;font-weight:700;color:#18181b">${o.heading}</h1>
+${o.body}
+</div></td></tr>
+<tr><td style="padding:18px 8px;font-size:12px;line-height:18px;color:#a1a1aa;text-align:center">
+${o.footer ?? `You're getting this because of your notification settings. <a href="${esc(settingsUrl)}" style="color:#71717a">Change them</a>.`}
+</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+const p = (html: string) => `<p style="margin:12px 0 0;font-size:15px;line-height:23px;color:#3f3f46">${html}</p>`;
+const textTask = (t: TaskRef) =>
+  `${t.title}\n${t.projectName} · ${PRIORITY_META[t.priority].label}${t.statusName ? ` · ${t.statusName}` : ""}${t.dueDate ? ` · Due ${formatDue(t.dueDate)}` : ""}\n${t.url}`;
+
+export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K], b: Brand): Rendered {
+  switch (id) {
+    case "assigned": {
+      const d = data as TemplateData["assigned"];
+      return {
+        subject: `${d.actorName} assigned you: ${d.task.title}`,
+        html: layout(b, {
+          preheader: `${d.task.projectName} · ${d.task.title}`,
+          heading: "You've got a new task",
+          body: p(`Hi ${esc(first(d.recipientName))}, <strong>${esc(d.actorName)}</strong> assigned you a task in <strong>${esc(d.task.projectName)}</strong>.`) + taskCard(b, d.task) + button(b, d.task.url, "Open task"),
+        }),
+        text: `Hi ${first(d.recipientName)},\n\n${d.actorName} assigned you a task in ${d.task.projectName}.\n\n${textTask(d.task)}\n`,
+      };
+    }
+    case "status": {
+      const d = data as TemplateData["status"];
+      const move = d.from ? `${pill(d.from, "#71717a")} &nbsp;→&nbsp; ${pill(d.to, b.accent)}` : pill(d.to, b.accent);
+      return {
+        subject: `${d.task.title} → ${d.to}`,
+        html: layout(b, {
+          preheader: `${d.actorName} moved it to ${d.to}`,
+          heading: "A task moved on",
+          body: p(`<strong>${esc(d.actorName)}</strong> changed the status of a task you're on.`) + `<div style="margin:16px 0 0">${move}</div>` + taskCard(b, { ...d.task, statusName: null }) + button(b, d.task.url, "Open task"),
+        }),
+        text: `${d.actorName} moved "${d.task.title}" from ${d.from ?? "no status"} to ${d.to}.\n\n${textTask(d.task)}\n`,
+      };
+    }
+    case "comment": {
+      const d = data as TemplateData["comment"];
+      const files = d.files ? `<div style="margin-top:8px;font-size:13px;color:#71717a">📎 ${d.files} file${d.files === 1 ? "" : "s"} attached</div>` : "";
+      return {
+        subject: `${d.actorName} commented on ${d.task.title}`,
+        html: layout(b, {
+          preheader: excerpt(d.comment || "New attachment", 120),
+          heading: `New comment on <span style="color:${b.accent}">${esc(d.task.title)}</span>`,
+          body:
+            p(`<strong>${esc(d.actorName)}</strong> wrote:`) +
+            `<div style="margin:12px 0 0;padding:14px 16px;background:#f4f4f5;border-radius:4px 14px 14px 14px;font-size:15px;line-height:23px;color:#27272a;white-space:pre-wrap">${esc(excerpt(d.comment || "(attachment)", 1200))}${files}</div>` +
+            button(b, d.task.url, "Reply"),
+        }),
+        text: `${d.actorName} commented on "${d.task.title}":\n\n${d.comment}\n\n${d.task.url}\n`,
+      };
+    }
+    case "digest": {
+      const d = data as TemplateData["digest"];
+      const total = d.overdue.length + d.today.length + d.soon.length;
+      const group = (title: string, color: string, list: TaskRef[]) =>
+        list.length === 0
+          ? ""
+          : `<h2 style="margin:24px 0 0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:${color}">${title} · ${list.length}</h2>` +
+            list
+              .map((t) => {
+                const pm = PRIORITY_META[t.priority];
+                const due = formatDue(t.dueDate);
+                return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #f4f4f5"><tr>
+<td style="padding:10px 0;font-size:14px"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${pm.color};margin-right:8px"></span><a href="${esc(t.url)}" style="color:#18181b;text-decoration:none;font-weight:500">${esc(t.title)}</a><div style="padding-left:16px;font-size:12px;color:#a1a1aa">${esc(t.projectName)}</div></td>
+<td align="right" style="padding:10px 0;font-size:12px;color:#71717a;white-space:nowrap">${due ? esc(due) : ""}</td></tr></table>`;
+              })
+              .join("");
+      return {
+        subject: d.overdue.length ? `${d.overdue.length} overdue, ${d.today.length} due today` : `Your day: ${d.today.length} due today, ${d.soon.length} coming up`,
+        html: layout(b, {
+          preheader: `${total} task${total === 1 ? "" : "s"} need your attention`,
+          heading: `Good morning, ${esc(first(d.recipientName))} ☀️`,
+          body:
+            p(`Here's what needs you today.`) +
+            group("Overdue", "#ef4444", d.overdue) +
+            group("Due today", "#d97706", d.today) +
+            group("Next few days", "#52525b", d.soon) +
+            button(b, `${b.appUrl}/dashboard`, "Open my tasks"),
+        }),
+        text:
+          `Good morning ${first(d.recipientName)}.\n` +
+          ([["Overdue", d.overdue], ["Due today", d.today], ["Next few days", d.soon]] as const)
+            .filter(([, l]) => l.length)
+            .map(([h, l]) => `\n${h}:\n` + l.map((t) => `- ${t.title} (${t.projectName})${t.dueDate ? ` due ${formatDue(t.dueDate)}` : ""}\n  ${t.url}`).join("\n"))
+            .join("\n") +
+          `\n\n${b.appUrl}/dashboard\n`,
+      };
+    }
+    case "welcome": {
+      const d = data as TemplateData["welcome"];
+      return {
+        subject: `You've been added to ${b.appName}`,
+        html: layout(b, {
+          preheader: `${d.actorName} created an account for you`,
+          heading: `Welcome aboard, ${esc(first(d.recipientName))} 👋`,
+          body:
+            p(`<strong>${esc(d.actorName)}</strong> created a ${esc(b.appName)} account for you. Sign in with this email address:`) +
+            `<div style="margin:14px 0 0;padding:12px 16px;background:#f4f4f5;border-radius:10px;font-family:ui-monospace,Menlo,monospace;font-size:14px;color:#18181b">${esc(d.email)}</div>` +
+            p(`Your password comes from ${esc(first(d.actorName))}. You can change it under Settings once you're in.`) +
+            button(b, `${b.appUrl}/login`, "Sign in"),
+          footer: `You're getting this because an admin added you to ${esc(b.appName)}.`,
+        }),
+        text: `Welcome, ${first(d.recipientName)}!\n\n${d.actorName} created a ${b.appName} account for you. Sign in with ${d.email} at ${b.appUrl}/login\nYour password comes from ${first(d.actorName)}.\n`,
+      };
+    }
+    case "test":
+    default: {
+      const d = data as TemplateData["test"];
+      return {
+        subject: `${b.appName} test email`,
+        html: layout(b, {
+          preheader: "Your email settings work",
+          heading: "It works! 🎉",
+          body: p(`Hi ${esc(first(d.recipientName))}, this test came from ${esc(b.appName)}. Your email settings are good to go.`) + button(b, `${b.appUrl}/settings/email`, "Back to settings"),
+          footer: "Sent from the Email settings page.",
+        }),
+        text: `It works! This test came from ${b.appName}. Your email settings are good to go.\n`,
+      };
+    }
+  }
+}
+
+/** Realistic data for previews in Settings. */
+export function sampleData(appUrl: string, recipientName: string): TemplateData {
+  const task = (title: string, priority: Priority, dueDate: string | null, projectName = "Website", statusName = "In progress"): TaskRef => ({
+    title,
+    url: `${appUrl}/projects/${crypto.randomUUID()}/${crypto.randomUUID()}`,
+    projectName,
+    priority,
+    dueDate,
+    statusName,
+  });
+  const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+  const main = { ...task("Redesign the homepage hero", "high", day(2)), description: "New hero image, punchier headline and a clearer call to action. Mockups are in the attachments." };
+  return {
+    assigned: { recipientName, actorName: "Alex Morgan", task: main },
+    status: { recipientName, actorName: "Alex Morgan", task: main, from: "In progress", to: "In review" },
+    comment: { recipientName, actorName: "Alex Morgan", task: main, comment: "Looks great! Could we try the headline in the brand colour?\nAlso added a darker variant.", files: 1 },
+    digest: {
+      recipientName,
+      overdue: [task("Fix broken footer links", "urgent", day(-2))],
+      today: [task("Send launch email", "high", day(0), "Marketing"), task("Review SEO report", "medium", day(0))],
+      soon: [task("Set up analytics", "low", day(2)), task("Write About page copy", "medium", day(3))],
+    },
+    welcome: { recipientName, actorName: "Alex Morgan", email: "you@example.com" },
+    test: { recipientName },
+  };
+}

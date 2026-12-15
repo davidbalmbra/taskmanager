@@ -14,7 +14,7 @@ export type Candidate = { id: number; name: string; email: string };
 
 export function MembersButton({
   projectId, members, candidates, canManage, meId,
-}: { projectId: number; members: Member[]; candidates: Candidate[]; canManage: boolean; meId: number }) {
+}: { projectId: string; members: Member[]; candidates: Candidate[]; canManage: boolean; meId: number }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -44,7 +44,7 @@ export function MembersButton({
   );
 }
 
-function MembersList({ projectId, members, candidates, canManage, meId }: { projectId: number; members: Member[]; candidates: Candidate[]; canManage: boolean; meId: number }) {
+function MembersList({ projectId, members, candidates, canManage, meId }: { projectId: string; members: Member[]; candidates: Candidate[]; canManage: boolean; meId: number }) {
   const [pending, start] = useTransition();
   const [pick, setPick] = useState("");
   const [role, setRole] = useState<Role>("member");

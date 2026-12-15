@@ -3,18 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
-import { CheckSquare, FolderKanban, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
+import { CheckSquare, FolderKanban, LayoutDashboard, LogOut, Settings, UserRound, Users } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { Avatar, cn } from "./ui";
 import { color } from "@/lib/colors";
 import type { SessionUser } from "@/lib/auth";
 
-type NavProject = { id: number; name: string; color: string; icon: React.ReactNode };
+type NavProject = { id: string; name: string; color: string; icon: React.ReactNode };
 
 export function Sidebar({ user, appName, projects }: { user: SessionUser; appName: string; projects: NavProject[] }) {
   const pathname = usePathname();
   const nav = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/personal", label: "Personal tasks", icon: UserRound },
     { href: "/projects", label: "Projects", icon: FolderKanban },
     ...(user.role === "admin" ? [{ href: "/admin/users", label: "Users", icon: Users }] : []),
     { href: "/settings", label: "Settings", icon: Settings },
@@ -34,7 +35,7 @@ export function Sidebar({ user, appName, projects }: { user: SessionUser; appNam
 
       <nav className="space-y-1">
         {nav.map((item) => {
-          const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href) && !pathname.match(/^\/projects\/\d/));
+          const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href) && !/^\/projects\/[0-9a-f]{8}-/.test(pathname));
           return (
             <Link key={item.href} href={item.href} className="relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm">
               {active && (
@@ -56,7 +57,7 @@ export function Sidebar({ user, appName, projects }: { user: SessionUser; appNam
           <p className="mb-2 px-3 text-[11px] font-medium uppercase tracking-wider text-zinc-600">Projects</p>
           <div className="space-y-0.5">
             {projects.map((p, i) => {
-                            const active = pathname === `/projects/${p.id}`;
+                            const active = pathname === `/projects/${p.id}` || pathname.startsWith(`/projects/${p.id}/`);
               return (
                 <motion.div key={p.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.05 * i }}>
                   <Link href={`/projects/${p.id}`} className="group relative flex items-center gap-3 rounded-xl px-3 py-1.5 text-sm">

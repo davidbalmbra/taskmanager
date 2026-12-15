@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { isUuid } from "@/lib/ids";
 import { getDb, schema } from "@/lib/db";
 import { requireAdmin, requireUser } from "@/lib/auth";
-import { canManageProject } from "@/lib/access";
+import { canManageProject, personalOwner } from "@/lib/access";
 import { COLOR_NAMES } from "@/lib/colors";
 import type { FormState } from "./auth";
 
@@ -32,16 +33,16 @@ export async function createProjectAction(_: FormState, form: FormData): Promise
   redirect(`/projects/${p.id}`);
 }
 
-async function requireProjectManager(projectId: number) {
+async function requireProjectManager(projectId: string) {
   const user = await requireUser();
-  if (!Number.isInteger(projectId) || !canManageProject(user, projectId)) {
+  if (!isUuid(projectId) || !canManageProject(user, projectId)) {
     throw new Error("You don't have permission to manage this project.");
   }
   return user;
 }
 
 export async function updateProjectAction(_: FormState, form: FormData): Promise<FormState> {
-  const id = Number(form.get("id"));
+  const id = String(form.get("id") ?? "");
   await requireProjectManager(id);
   const parsed = projectSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -50,20 +51,22 @@ export async function updateProjectAction(_: FormState, form: FormData): Promise
   return { ok: true, message: "Project updated." };
 }
 
-export async function setProjectArchivedAction(id: number, archived: boolean) {
+export async function setProjectArchivedAction(id: string, archived: boolean) {
   const me = await requireAdmin();
   const db = getDb();
+  if (personalOwner(id) !== null) throw new Error("Personal task lists can't be archived.");
   db.update(schema.projects).set({ archived }).where(eq(schema.projects.id, id)).run();
   db.insert(schema.activity).values({ projectId: id, userId: me.id, type: archived ? "project.archived" : "project.restored" }).run();
   revalidatePath("/", "layout");
 }
 
 /** Only archived projects can be deleted, so nothing is lost by accident. */
-export async function deleteProjectAction(id: number) {
+export async function deleteProjectAction(id: string) {
   await requireAdmin();
   const db = getDb();
-  const project = db.select({ archived: schema.projects.archived }).from(schema.projects).where(eq(schema.projects.id, id)).get();
+  const project = db.select({ archived: schema.projects.archived, personal: schema.projects.personalOwnerId }).from(schema.projects).where(eq(schema.projects.id, id)).get();
   if (!project) return;
+  if (project.personal) throw new Error("Personal task lists can't be deleted.");
   if (!project.archived) throw new Error("Archive the project before deleting it.");
   db.delete(schema.projects).where(eq(schema.projects.id, id)).run();
   revalidatePath("/", "layout");
@@ -71,7 +74,7 @@ export async function deleteProjectAction(id: number) {
 
 const roleSchema = z.enum(["admin", "member"]);
 
-export async function addMemberAction(projectId: number, userId: number, role: "admin" | "member" = "member") {
+export async function addMemberAction(projectId: string, userId: number, role: "admin" | "member" = "member") {
   await requireProjectManager(projectId);
   const r = roleSchema.parse(role);
   const db = getDb();
@@ -82,7 +85,7 @@ export async function addMemberAction(projectId: number, userId: number, role: "
   revalidatePath("/", "layout");
 }
 
-export async function setMemberRoleAction(projectId: number, userId: number, role: "admin" | "member") {
+export async function setMemberRoleAction(projectId: string, userId: number, role: "admin" | "member") {
   await requireProjectManager(projectId);
   getDb().update(schema.projectMembers)
     .set({ role: roleSchema.parse(role) })
@@ -91,7 +94,7 @@ export async function setMemberRoleAction(projectId: number, userId: number, rol
   revalidatePath("/", "layout");
 }
 
-export async function removeMemberAction(projectId: number, userId: number) {
+export async function removeMemberAction(projectId: string, userId: number) {
   await requireProjectManager(projectId);
   getDb().delete(schema.projectMembers)
     .where(and(eq(schema.projectMembers.projectId, projectId), eq(schema.projectMembers.userId, userId)))

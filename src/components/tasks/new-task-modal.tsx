@@ -14,11 +14,12 @@ import { FileDrop } from "./file-drop";
 type Props = {
   open: boolean;
   onClose: () => void;
-  projectId: number;
+  projectId: string;
   statuses: StatusLite[];
   members: MemberLite[];
+  personal?: boolean;
   initialStatusId: number | null;
-  onCreated: (id: number) => void;
+  onCreated: (id: string) => void;
 };
 
 export function NewTaskModal(props: Props) {
@@ -30,7 +31,7 @@ export function NewTaskModal(props: Props) {
   );
 }
 
-function NewTaskForm({ onClose, projectId, statuses, members, initialStatusId, onCreated }: Props) {
+function NewTaskForm({ onClose, projectId, statuses, members, personal, initialStatusId, onCreated }: Props) {
   const [priority, setPriority] = useState<Priority>("medium");
   const [assignees, setAssignees] = useState<number[]>([]);
   const [files, setFiles] = useState<File[]>([]);
@@ -91,10 +92,12 @@ function NewTaskForm({ onClose, projectId, statuses, members, initialStatusId, o
           ))}
         </div>
       </div>
-      <div>
-        <Label>Assignees</Label>
-        <AssigneePicker members={members} value={assignees} onChange={setAssignees} />
-      </div>
+      {!personal && (
+        <div>
+          <Label>Assignees</Label>
+          <AssigneePicker members={members} value={assignees} onChange={setAssignees} />
+        </div>
+      )}
       <div>
         <Label>Attachments</Label>
         <FileDrop files={files} onChange={setFiles} compact />

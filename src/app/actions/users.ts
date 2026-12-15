@@ -1,10 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { hashPassword, requireAdmin } from "@/lib/auth";
+import { notifyWelcome } from "@/lib/email/notify";
+import { emailReady } from "@/lib/email/send";
 import type { FormState } from "./auth";
 
 const createSchema = z.object({
@@ -15,7 +18,7 @@ const createSchema = z.object({
 });
 
 export async function createUserAction(_: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const parsed = createSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const db = getDb();
@@ -25,7 +28,9 @@ export async function createUserAction(_: FormState, form: FormData): Promise<Fo
     .values({ ...parsed.data, passwordHash: await hashPassword(parsed.data.password) })
     .run();
   revalidatePath("/admin/users");
-  return { ok: true, message: `${parsed.data.name} can now sign in.` };
+  const welcome = form.get("sendWelcome") === "on";
+  if (welcome) after(() => notifyWelcome(me, parsed.data));
+  return { ok: true, message: `${parsed.data.name} can now sign in.${welcome && emailReady() ? " A welcome email is on its way." : ""}` };
 }
 
 function otherActiveAdmins(userId: number) {

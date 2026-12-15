@@ -7,6 +7,12 @@ import {
   index,
 } from "drizzle-orm/sqlite-core";
 
+/** Random UUID primary key for rows that show up in URLs and the API. */
+const uuidPk = () =>
+  text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID());
+
 const createdAt = () =>
   integer("created_at", { mode: "timestamp" })
     .notNull()
@@ -21,6 +27,8 @@ export const users = sqliteTable("users", {
   active: integer("active", { mode: "boolean" }).notNull().default(true),
   /** Personal theme choice; null follows the workspace default. */
   theme: text("theme"),
+  /** JSON of NotifyPrefs (src/lib/email/prefs.ts); null means all on. */
+  notifyPrefs: text("notify_prefs"),
   createdAt: createdAt(),
   lastLoginAt: integer("last_login_at", { mode: "timestamp" }),
 });
@@ -47,12 +55,16 @@ export const settings = sqliteTable("settings", {
 });
 
 export const projects = sqliteTable("projects", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+  id: uuidPk(),
   name: text("name").notNull(),
   description: text("description").notNull().default(""),
   color: text("color").notNull().default("violet"),
   icon: text("icon").notNull().default("folder"),
   archived: integer("archived", { mode: "boolean" }).notNull().default(false),
+  /** Set for a user's private "Personal tasks" list. Hidden from project lists, no members. */
+  personalOwnerId: integer("personal_owner_id")
+    .unique()
+    .references(() => users.id, { onDelete: "cascade" }),
   createdById: integer("created_by_id").references(() => users.id, {
     onDelete: "set null",
   }),
@@ -62,7 +74,7 @@ export const projects = sqliteTable("projects", {
 export const projectMembers = sqliteTable(
   "project_members",
   {
-    projectId: integer("project_id")
+    projectId: text("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     userId: integer("user_id")
@@ -91,8 +103,8 @@ export const statuses = sqliteTable("statuses", {
 export const tasks = sqliteTable(
   "tasks",
   {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    projectId: integer("project_id")
+    id: uuidPk(),
+    projectId: text("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
@@ -120,7 +132,7 @@ export const tasks = sqliteTable(
 export const taskAssignees = sqliteTable(
   "task_assignees",
   {
-    taskId: integer("task_id")
+    taskId: text("task_id")
       .notNull()
       .references(() => tasks.id, { onDelete: "cascade" }),
     userId: integer("user_id")
@@ -137,7 +149,7 @@ export const comments = sqliteTable(
   "comments",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    taskId: integer("task_id")
+    taskId: text("task_id")
       .notNull()
       .references(() => tasks.id, { onDelete: "cascade" }),
     userId: integer("user_id").references(() => users.id, {
@@ -153,8 +165,8 @@ export const comments = sqliteTable(
 export const attachments = sqliteTable(
   "attachments",
   {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    taskId: integer("task_id")
+    id: uuidPk(),
+    taskId: text("task_id")
       .notNull()
       .references(() => tasks.id, { onDelete: "cascade" }),
     commentId: integer("comment_id").references(() => comments.id, {
@@ -176,10 +188,10 @@ export const activity = sqliteTable(
   "activity",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    projectId: integer("project_id").references(() => projects.id, {
+    projectId: text("project_id").references(() => projects.id, {
       onDelete: "cascade",
     }),
-    taskId: integer("task_id").references(() => tasks.id, {
+    taskId: text("task_id").references(() => tasks.id, {
       onDelete: "cascade",
     }),
     userId: integer("user_id").references(() => users.id, {
@@ -199,3 +211,14 @@ export type User = typeof users.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type Status = typeof statuses.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
+
+/** Recent outgoing emails, for the Email settings log. Trimmed to the newest 200. */
+export const emailLog = sqliteTable("email_log", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  to: text("to").notNull(),
+  subject: text("subject").notNull(),
+  template: text("template").notNull(),
+  status: text("status", { enum: ["sent", "failed", "skipped"] }).notNull(),
+  error: text("error"),
+  createdAt: createdAt(),
+});

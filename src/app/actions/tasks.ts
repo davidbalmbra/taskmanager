@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
@@ -9,18 +10,20 @@ import { canManageProject, canSeeProject, listProjectMembers } from "@/lib/acces
 import { canDeleteTask, defaultStatusId, getTaskForUser, isDoneStatus, listStatuses, logActivity } from "@/lib/tasks";
 import { deleteUpload, saveUpload } from "@/lib/storage";
 import { PRIORITIES } from "@/lib/task-meta";
+import { notifyAssigned, notifyComment, notifyStatus } from "@/lib/email/notify";
 
-type Result = { ok?: boolean; error?: string; id?: number };
+type Result = { ok?: boolean; error?: string; id?: string };
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable();
 
-function refresh(projectId: number) {
-  revalidatePath(`/projects/${projectId}`);
+function refresh(projectId: string) {
+  revalidatePath(`/projects/${projectId}`, "layout");
+  revalidatePath("/personal", "layout");
   revalidatePath("/dashboard");
 }
 
 /** Only people who are (or count as) project members can be assigned. */
-function validAssignees(projectId: number, ids: number[]) {
+function validAssignees(projectId: string, ids: number[]) {
   const allowed = new Set(listProjectMembers(projectId).map((m) => m.id));
   return [...new Set(ids)].filter((id) => allowed.has(id));
 }
@@ -30,7 +33,7 @@ function files(form: FormData) {
 }
 
 const createSchema = z.object({
-  projectId: z.coerce.number().int(),
+  projectId: z.uuid(),
   title: z.string().trim().min(1, "Give the task a title").max(200),
   description: z.string().max(20000).default(""),
   statusId: z.coerce.number().int().optional(),
@@ -73,6 +76,7 @@ export async function createTaskAction(form: FormData): Promise<Result> {
     return t.id;
   });
   logActivity({ projectId: d.projectId, taskId, userId: me.id, type: "task.created" });
+  if (assignees.length) after(() => notifyAssigned(me, taskId, assignees));
   refresh(d.projectId);
   return { ok: true, id: taskId };
 }
@@ -86,7 +90,7 @@ const updateSchema = z.object({
   assigneeIds: z.array(z.number().int()).optional(),
 });
 
-export async function updateTaskAction(taskId: number, patch: z.input<typeof updateSchema>): Promise<Result> {
+export async function updateTaskAction(taskId: string, patch: z.input<typeof updateSchema>): Promise<Result> {
   const me = await requireUser();
   const task = getTaskForUser(me, taskId);
   if (!task) return { error: "Task not found." };
@@ -113,6 +117,7 @@ export async function updateTaskAction(taskId: number, patch: z.input<typeof upd
     set.statusId = next.id;
     set.completedAt = next.isDone ? (task.completedAt ?? new Date()) : null;
     log("task.status", { from: prev?.name ?? null, to: next.name });
+    after(() => notifyStatus(me, taskId, prev?.name ?? null, next.name));
   }
   if (p.priority !== undefined && p.priority !== task.priority) {
     set.priority = p.priority;
@@ -130,7 +135,10 @@ export async function updateTaskAction(taskId: number, patch: z.input<typeof upd
     const added = next.filter((id) => !prev.includes(id));
     const removed = prev.filter((id) => !next.includes(id));
     if (removed.length) db.delete(schema.taskAssignees).where(and(eq(schema.taskAssignees.taskId, taskId), inArray(schema.taskAssignees.userId, removed))).run();
-    if (added.length) db.insert(schema.taskAssignees).values(added.map((userId) => ({ taskId, userId }))).run();
+    if (added.length) {
+      db.insert(schema.taskAssignees).values(added.map((userId) => ({ taskId, userId }))).run();
+      after(() => notifyAssigned(me, taskId, added));
+    }
     if (added.length || removed.length) {
       const names = (ids: number[]) =>
         ids.length ? db.select({ name: schema.users.name }).from(schema.users).where(inArray(schema.users.id, ids)).all().map((u) => u.name) : [];
@@ -142,7 +150,7 @@ export async function updateTaskAction(taskId: number, patch: z.input<typeof upd
 }
 
 /** Tick a task done (first "done" status) or reopen it (default status). */
-export async function toggleTaskDoneAction(taskId: number): Promise<Result> {
+export async function toggleTaskDoneAction(taskId: string): Promise<Result> {
   const me = await requireUser();
   const task = getTaskForUser(me, taskId);
   if (!task) return { error: "Task not found." };
@@ -153,7 +161,7 @@ export async function toggleTaskDoneAction(taskId: number): Promise<Result> {
   return updateTaskAction(taskId, { statusId: target });
 }
 
-export async function deleteTaskAction(taskId: number): Promise<Result> {
+export async function deleteTaskAction(taskId: string): Promise<Result> {
   const me = await requireUser();
   const task = getTaskForUser(me, taskId);
   if (!task) return { error: "Task not found." };
@@ -167,7 +175,7 @@ export async function deleteTaskAction(taskId: number): Promise<Result> {
   return { ok: true };
 }
 
-export async function addCommentAction(taskId: number, form: FormData): Promise<Result> {
+export async function addCommentAction(taskId: string, form: FormData): Promise<Result> {
   const me = await requireUser();
   const task = getTaskForUser(me, taskId);
   if (!task) return { error: "Task not found." };
@@ -180,6 +188,7 @@ export async function addCommentAction(taskId: number, form: FormData): Promise<
     if (uploads.length) tx.insert(schema.attachments).values(uploads.map((u) => ({ ...u, taskId, commentId: c.id, userId: me.id }))).run();
   });
   db.update(schema.tasks).set({ updatedAt: new Date() }).where(eq(schema.tasks.id, taskId)).run();
+  after(() => notifyComment(me, taskId, body, uploads.length));
   refresh(task.projectId);
   return { ok: true };
 }
@@ -214,7 +223,7 @@ export async function deleteCommentAction(commentId: number): Promise<Result> {
   return { ok: true };
 }
 
-export async function uploadAttachmentsAction(taskId: number, form: FormData): Promise<Result> {
+export async function uploadAttachmentsAction(taskId: string, form: FormData): Promise<Result> {
   const me = await requireUser();
   const task = getTaskForUser(me, taskId);
   if (!task) return { error: "Task not found." };
@@ -232,7 +241,7 @@ export async function uploadAttachmentsAction(taskId: number, form: FormData): P
   return { ok: true };
 }
 
-export async function deleteAttachmentAction(attachmentId: number): Promise<Result> {
+export async function deleteAttachmentAction(attachmentId: string): Promise<Result> {
   const me = await requireUser();
   const db = getDb();
   const a = db.select().from(schema.attachments).where(eq(schema.attachments.id, attachmentId)).get();

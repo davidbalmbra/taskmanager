@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   Clock, Download, FileText, History, MessageSquare, Paperclip, Pencil, Send, Trash2, X,
 } from "lucide-react";
@@ -29,18 +29,11 @@ function ago(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
-export function TaskDrawer({ detail, statuses, members, meId }: { detail: TaskDetail | null; statuses: StatusLite[]; members: MemberLite[]; meId: number }) {
+export function TaskDrawer({ detail, statuses, members, meId, basePath, personal = false }: { detail: TaskDetail | null; statuses: StatusLite[]; members: MemberLite[]; meId: number; basePath?: string; personal?: boolean }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
   const mounted = useSyncExternalStore(noop, () => true, () => false);
 
-  const close = () => {
-    const next = new URLSearchParams(params);
-    next.delete("task");
-    const qs = next.toString();
-    router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  };
+  const close = () => detail && router.push(basePath ?? `/projects/${detail.projectId}`, { scroll: false });
 
   useEffect(() => {
     if (!detail) return;
@@ -64,7 +57,7 @@ export function TaskDrawer({ detail, statuses, members, meId }: { detail: TaskDe
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 320, damping: 34 }}
           >
-            <DrawerBody key={detail.id} detail={detail} statuses={statuses} members={members} meId={meId} onClose={close} />
+            <DrawerBody key={detail.id} detail={detail} statuses={statuses} members={members} meId={meId} onClose={close} personal={personal} />
           </motion.aside>
         </motion.div>
       )}
@@ -73,7 +66,7 @@ export function TaskDrawer({ detail, statuses, members, meId }: { detail: TaskDe
   );
 }
 
-function DrawerBody({ detail, statuses, members, meId, onClose }: { detail: TaskDetail; statuses: StatusLite[]; members: MemberLite[]; meId: number; onClose: () => void }) {
+function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { detail: TaskDetail; statuses: StatusLite[]; members: MemberLite[]; meId: number; onClose: () => void; personal: boolean }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState(detail.title);
@@ -153,9 +146,11 @@ function DrawerBody({ detail, statuses, members, meId, onClose }: { detail: Task
               {detail.dueDate && <button onClick={() => save({ dueDate: null })} className="cursor-pointer text-xs text-zinc-500 hover:text-white">Clear</button>}
             </div>
           </Prop>
-          <Prop label="Assignees">
-            <AssigneePicker members={members} value={detail.assigneeIds} onChange={(ids) => save({ assigneeIds: ids })} />
-          </Prop>
+          {!personal && (
+            <Prop label="Assignees">
+              <AssigneePicker members={members} value={detail.assigneeIds} onChange={(ids) => save({ assigneeIds: ids })} />
+            </Prop>
+          )}
           <Prop label="Created">
             <span className="text-zinc-400">
               {detail.createdBy ? `${detail.createdBy.name}, ` : ""}{ago(detail.createdAt)}
@@ -253,7 +248,7 @@ function Prop({ label, children }: { label: string; children: React.ReactNode })
 
 type Att = TaskDetail["attachments"][number];
 
-function AttachmentList({ items, onDelete }: { items: Att[]; onDelete: (id: number) => void }) {
+function AttachmentList({ items, onDelete }: { items: Att[]; onDelete: (id: string) => void }) {
   if (!items.length) return null;
   return (
     <div className="grid gap-2 sm:grid-cols-2">

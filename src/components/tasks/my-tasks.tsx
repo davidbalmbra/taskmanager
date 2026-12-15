@@ -35,9 +35,9 @@ const BUCKET_TONE: Record<Bucket, string> = {
   "No due date": "text-zinc-500",
 };
 
-type Patch = { type: "remove"; id: number } | { type: "status"; id: number; statusId: number };
+type Patch = { type: "remove"; id: string } | { type: "status"; id: string; statusId: number };
 
-export function MyTasks({ tasks, statuses, projectIcons }: { tasks: MyTask[]; statuses: StatusLite[]; projectIcons: Record<number, ReactNode> }) {
+export function MyTasks({ tasks, statuses, projectIcons }: { tasks: MyTask[]; statuses: StatusLite[]; projectIcons: Record<string, ReactNode> }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [expanded, setExpanded] = useState(false);
@@ -89,14 +89,14 @@ export function MyTasks({ tasks, statuses, projectIcons }: { tasks: MyTask[]; st
                     </div>
                   )}
                   <div
-                    onClick={() => router.push(`/projects/${t.projectId}?task=${t.id}`)}
+                    onClick={() => router.push(t.personal ? `/personal/${t.id}` : `/projects/${t.projectId}/${t.id}`)}
                     className="group flex cursor-pointer items-center gap-3 border-b border-white/[0.04] px-4 py-2.5 hover:bg-white/[0.03]"
                   >
                     <DoneCheck done={false} onToggle={() => act({ type: "remove", id: t.id }, () => toggleTaskDoneAction(t.id))} />
                     <PriorityIcon p={t.priority} />
                     <span className="min-w-0 flex-1 truncate text-sm text-zinc-100">{t.title}</span>
                     <Link
-                      href={`/projects/${t.projectId}`}
+                      href={t.personal ? "/personal" : `/projects/${t.projectId}`}
                       onClick={(e) => e.stopPropagation()}
                       className="hidden max-w-40 items-center gap-1.5 truncate rounded-md px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200 md:flex"
                     >

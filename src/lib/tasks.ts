@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import { canManageProject, canSeeProject, visibleProjectIds } from "./access";
 import type { SessionUser } from "./auth";
@@ -18,7 +18,7 @@ export function isDoneStatus(statusId: number | null) {
   return Boolean(getDb().select({ d: schema.statuses.isDone }).from(schema.statuses).where(eq(schema.statuses.id, statusId)).get()?.d);
 }
 
-export function logActivity(entry: { projectId: number; taskId?: number | null; userId: number | null; type: string; data?: Record<string, unknown> }) {
+export function logActivity(entry: { projectId: string; taskId?: string | null; userId: number | null; type: string; data?: Record<string, unknown> }) {
   getDb()
     .insert(schema.activity)
     .values({ ...entry, taskId: entry.taskId ?? null, data: JSON.stringify(entry.data ?? {}) })
@@ -26,7 +26,7 @@ export function logActivity(entry: { projectId: number; taskId?: number | null; 
 }
 
 export type TaskListItem = {
-  id: number;
+  id: string;
   title: string;
   statusId: number | null;
   priority: "low" | "medium" | "high" | "urgent";
@@ -38,7 +38,7 @@ export type TaskListItem = {
   attachmentCount: number;
 };
 
-export function listProjectTasks(projectId: number): TaskListItem[] {
+export function listProjectTasks(projectId: string): TaskListItem[] {
   const db = getDb();
   const rows = db.select().from(schema.tasks).where(eq(schema.tasks.projectId, projectId)).orderBy(desc(schema.tasks.createdAt)).all();
   if (rows.length === 0) return [];
@@ -46,7 +46,7 @@ export function listProjectTasks(projectId: number): TaskListItem[] {
   const assignees = db.select().from(schema.taskAssignees).where(inArray(schema.taskAssignees.taskId, ids)).all();
   const comments = db.select({ taskId: schema.comments.taskId }).from(schema.comments).where(inArray(schema.comments.taskId, ids)).all();
   const files = db.select({ taskId: schema.attachments.taskId }).from(schema.attachments).where(inArray(schema.attachments.taskId, ids)).all();
-  const countBy = (list: { taskId: number }[]) => list.reduce<Record<number, number>>((m, r) => ((m[r.taskId] = (m[r.taskId] ?? 0) + 1), m), {});
+  const countBy = (list: { taskId: string }[]) => list.reduce<Record<string, number>>((m, r) => ((m[r.taskId] = (m[r.taskId] ?? 0) + 1), m), {});
   const c = countBy(comments);
   const f = countBy(files);
   return rows.map((t) => ({
@@ -64,19 +64,19 @@ export function listProjectTasks(projectId: number): TaskListItem[] {
 }
 
 /** Loads a task and checks the user may see it. Returns null if not. */
-export function getTaskForUser(user: SessionUser, taskId: number) {
+export function getTaskForUser(user: SessionUser, taskId: string) {
   const task = getDb().select().from(schema.tasks).where(eq(schema.tasks.id, taskId)).get();
   if (!task || !canSeeProject(user, task.projectId)) return null;
   return task;
 }
 
-export function canDeleteTask(user: SessionUser, task: { projectId: number; createdById: number | null }) {
+export function canDeleteTask(user: SessionUser, task: { projectId: string; createdById: number | null }) {
   return task.createdById === user.id || canManageProject(user, task.projectId);
 }
 
 export type TaskDetail = NonNullable<ReturnType<typeof getTaskDetail>>;
 
-export function getTaskDetail(user: SessionUser, taskId: number) {
+export function getTaskDetail(user: SessionUser, taskId: string) {
   const task = getTaskForUser(user, taskId);
   if (!task) return null;
   const db = getDb();
@@ -137,11 +137,13 @@ export function getTaskDetail(user: SessionUser, taskId: number) {
 }
 
 export type MyTask = {
-  id: number;
+  id: string;
   title: string;
-  projectId: number;
+  projectId: string;
   projectName: string;
   projectColor: string;
+  /** True for tasks on the user's own personal list. */
+  personal: boolean;
   statusId: number | null;
   priority: TaskListItem["priority"];
   dueDate: string | null;
@@ -150,13 +152,15 @@ export type MyTask = {
 const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 } as const;
 
 /**
- * Open tasks assigned to the user, in projects they can see (archived projects skipped).
+ * Open tasks assigned to the user, plus everything open on their personal list.
+ * Projects they can't see and archived projects are skipped.
  * Sorted by due date (soonest first, no date last), then priority, then oldest first.
  */
 export function listMyTasks(user: SessionUser): MyTask[] {
   const db = getDb();
   const doneIds = new Set(listStatuses().filter((s) => s.isDone).map((s) => s.id));
   const visible = visibleProjectIds(user);
+  const assigned = db.select({ id: schema.taskAssignees.taskId }).from(schema.taskAssignees).where(eq(schema.taskAssignees.userId, user.id));
   const rows = db
     .select({
       id: schema.tasks.id,
@@ -164,18 +168,23 @@ export function listMyTasks(user: SessionUser): MyTask[] {
       projectId: schema.tasks.projectId,
       projectName: schema.projects.name,
       projectColor: schema.projects.color,
+      owner: schema.projects.personalOwnerId,
       archived: schema.projects.archived,
       statusId: schema.tasks.statusId,
       priority: schema.tasks.priority,
       dueDate: schema.tasks.dueDate,
       createdAt: schema.tasks.createdAt,
     })
-    .from(schema.taskAssignees)
-    .innerJoin(schema.tasks, eq(schema.tasks.id, schema.taskAssignees.taskId))
+    .from(schema.tasks)
     .innerJoin(schema.projects, eq(schema.projects.id, schema.tasks.projectId))
-    .where(eq(schema.taskAssignees.userId, user.id))
+    .where(or(eq(schema.projects.personalOwnerId, user.id), inArray(schema.tasks.id, assigned)))
     .all()
-    .filter((t) => !t.archived && !(t.statusId && doneIds.has(t.statusId)) && (visible === "all" || visible.includes(t.projectId)));
+    .filter(
+      (t) =>
+        !t.archived &&
+        !(t.statusId && doneIds.has(t.statusId)) &&
+        (t.owner === user.id || (t.owner === null && (visible === "all" || visible.includes(t.projectId)))),
+    );
   rows.sort(
     (a, b) =>
       (a.dueDate ?? "9999-99-99").localeCompare(b.dueDate ?? "9999-99-99") ||
@@ -186,8 +195,9 @@ export function listMyTasks(user: SessionUser): MyTask[] {
     id: t.id,
     title: t.title,
     projectId: t.projectId,
-    projectName: t.projectName,
+    projectName: t.owner ? "Personal" : t.projectName,
     projectColor: t.projectColor,
+    personal: t.owner !== null,
     statusId: t.statusId,
     priority: t.priority,
     dueDate: t.dueDate,

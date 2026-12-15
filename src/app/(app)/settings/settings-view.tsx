@@ -10,7 +10,8 @@ import { cn } from "@/components/ui";
 import { WorkspacePanel } from "./workspace-panel";
 import { AppearancePanel } from "./appearance-panel";
 import { AccountPanel } from "./account-panel";
-import { EmailPanel } from "./email-panel";
+import { EmailPanel, type EmailPanelProps } from "./email-panel";
+import type { NotifyPrefs } from "@/lib/email/config-types";
 
 type Props = {
   initialTab?: string;
@@ -22,6 +23,8 @@ type Props = {
   allowUserThemes: boolean;
   statuses: Status[];
   taskCounts: Record<number, number>;
+  email: EmailPanelProps | null;
+  notify: { prefs: NotifyPrefs; emailOn: boolean; events: Record<keyof NotifyPrefs, boolean> };
 };
 
 export function SettingsView(props: Props) {
@@ -46,7 +49,7 @@ export function SettingsView(props: Props) {
             key={t.id}
             onClick={() => {
               setTab(t.id);
-              window.history.replaceState(null, "", `?tab=${t.id}`);
+              window.history.replaceState(null, "", `/settings/${t.id}`);
             }}
             className="relative flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm"
           >
@@ -80,10 +83,10 @@ export function SettingsView(props: Props) {
               allowUserThemes={props.allowUserThemes}
             />
           )}
-          {tab === "account" && <AccountPanel me={props.me} />}
+          {tab === "account" && <AccountPanel me={props.me} notify={props.notify} />}
           {tab === "workspace" && <WorkspacePanel appName={props.appName} />}
           {tab === "statuses" && <StatusesPanel statuses={props.statuses} taskCounts={props.taskCounts} />}
-          {tab === "email" && <EmailPanel />}
+          {tab === "email" && props.email && <EmailPanel {...props.email} />}
         </motion.div>
       </AnimatePresence>
     </div>

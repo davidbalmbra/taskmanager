@@ -1,0 +1,95 @@
+import { eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { getDb, schema } from "@/lib/db";
+import { getSetting } from "@/lib/settings";
+import { listThemes, workspaceTheme } from "@/lib/themes";
+import { listStatuses } from "@/lib/tasks";
+import { count } from "drizzle-orm";
+import { PageHeader } from "@/components/page-header";
+import { SettingsView } from "../settings-view";
+import { desc } from "drizzle-orm";
+import { emailReady, brand } from "@/lib/email/send";
+import { parsePrefs } from "@/lib/email/config-types";
+import { renderTemplate, sampleData } from "@/lib/email/templates";
+
+export const metadata = { title: "Settings" };
+
+export default async function SettingsPage(props: PageProps<"/settings/[[...tab]]">) {
+  const user = await requireUser();
+  const { tab: tabPath } = await props.params;
+  const { tab: legacyTab } = await props.searchParams;
+  const tabs = ["appearance", "account", ...(user.role === "admin" ? ["workspace", "statuses", "email"] : [])];
+  const tab = tabPath?.[0];
+  // /settings and old ?tab= links land on a real tab URL.
+  if (!tab || tabPath.length > 1 || !tabs.includes(tab)) {
+    redirect(`/settings/${typeof legacyTab === "string" && tabs.includes(legacyTab) ? legacyTab : "appearance"}`);
+  }
+  const me = getDb()
+    .select({ name: schema.users.name, email: schema.users.email, theme: schema.users.theme, notifyPrefs: schema.users.notifyPrefs })
+    .from(schema.users)
+    .where(eq(schema.users.id, user.id))
+    .get()!;
+  const isAdmin = user.role === "admin";
+  const taskCounts = Object.fromEntries(
+    getDb().select({ id: schema.tasks.statusId, n: count() }).from(schema.tasks).groupBy(schema.tasks.statusId).all().map((r) => [r.id ?? 0, r.n]),
+  );
+
+  const events = getSetting("email.events");
+  const ready = emailReady();
+  let email = null;
+  if (isAdmin) {
+    const cfg = getSetting("email.config");
+    const b = brand();
+    const base = b.appUrl || "https://tasks.example.com";
+    const samples = sampleData(base, me.name);
+    const previewBrand = { ...b, appUrl: base };
+    email = {
+      config: {
+        provider: cfg.provider,
+        fromEmail: cfg.fromEmail,
+        fromName: cfg.fromName,
+        smtp: { host: cfg.smtp.host, port: cfg.smtp.port, secure: cfg.smtp.secure, user: cfg.smtp.user, hasPass: Boolean(cfg.smtp.pass) },
+        hasApiKey: Boolean(cfg.apiKey),
+      },
+      ready,
+      appUrl: getSetting("app.url"),
+      timezone: getSetting("app.timezone"),
+      serverTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      digestHour: getSetting("email.digestHour"),
+      events,
+      previews: Object.fromEntries(
+        (["assigned", "status", "comment", "digest", "welcome"] as const).map((id) => {
+          const r = renderTemplate(id, samples[id], previewBrand);
+          return [id, { subject: r.subject, html: r.html }];
+        }),
+      ),
+      log: getDb()
+        .select()
+        .from(schema.emailLog)
+        .orderBy(desc(schema.emailLog.id))
+        .limit(30)
+        .all()
+        .map((l) => ({ ...l, createdAt: l.createdAt.toISOString() })),
+    };
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <PageHeader title="Settings" subtitle={isAdmin ? "Workspace, appearance and your account." : "Appearance and your account."} />
+      <SettingsView
+        initialTab={tab}
+        isAdmin={isAdmin}
+        appName={getSetting("app.name")}
+        me={{ name: me.name, email: me.email, theme: me.theme }}
+        themes={listThemes()}
+        defaultThemeId={workspaceTheme().id}
+        allowUserThemes={getSetting("appearance.allowUserThemes")}
+        statuses={isAdmin ? listStatuses() : []}
+        taskCounts={taskCounts}
+        email={email}
+        notify={{ prefs: parsePrefs(me.notifyPrefs), emailOn: ready, events: { assigned: events.assigned, status: events.status, comment: events.comment, digest: events.digest } }}
+      />
+    </div>
+  );
+}

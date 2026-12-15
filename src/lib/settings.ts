@@ -1,6 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "./db";
+import type { EmailConfig, EmailEvents } from "./email/config-types";
 
 /** Known settings and their defaults. All are stored in the settings table. */
 export interface Settings {
@@ -11,6 +12,16 @@ export interface Settings {
   "appearance.allowUserThemes": boolean;
   /** Theme JSON installed by admins (validated against themeSchema on read). */
   "themes.installed": unknown[];
+  /** Public address of the app, used for links in emails, e.g. https://tasks.example.com */
+  "app.url": string;
+  /** IANA time zone for due dates and the daily digest; "" means the server's zone. */
+  "app.timezone": string;
+  "email.config": EmailConfig;
+  "email.events": EmailEvents;
+  /** Local hour (0-23) the daily digest goes out. */
+  "email.digestHour": number;
+  /** Local date (YYYY-MM-DD) the last digest was sent, so it goes once a day. */
+  "email.lastDigest": string | null;
 }
 
 const DEFAULTS: Settings = {
@@ -20,6 +31,12 @@ const DEFAULTS: Settings = {
   "appearance.defaultTheme": "midnight-aurora",
   "appearance.allowUserThemes": true,
   "themes.installed": [],
+  "app.url": "",
+  "app.timezone": "",
+  "email.config": { provider: "none", fromEmail: "", fromName: "", smtp: { host: "", port: 587, secure: false, user: "", pass: "" }, apiKey: "" },
+  "email.events": { assigned: true, status: true, comment: true, digest: true, welcome: true },
+  "email.digestHour": 8,
+  "email.lastDigest": null,
 };
 
 export function getSetting<K extends keyof Settings>(key: K): Settings[K] {
@@ -30,7 +47,11 @@ export function getSetting<K extends keyof Settings>(key: K): Settings[K] {
     .get();
   if (!row) return DEFAULTS[key];
   try {
-    return JSON.parse(row.value) as Settings[K];
+    const v = JSON.parse(row.value);
+    // Objects merge over their defaults so new fields get sensible values.
+    const d = DEFAULTS[key];
+    if (d && typeof d === "object" && !Array.isArray(d) && v && typeof v === "object") return { ...d, ...v } as Settings[K];
+    return v as Settings[K];
   } catch {
     return DEFAULTS[key];
   }

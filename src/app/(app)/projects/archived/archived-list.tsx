@@ -10,11 +10,11 @@ import { Spinner } from "@/components/motion";
 import { TypeToConfirm } from "@/components/type-to-confirm";
 import { deleteProjectAction, setProjectArchivedAction } from "@/app/actions/projects";
 
-type Item = { id: number; name: string; description: string; taskCount: number; memberCount: number; iconNode: React.ReactNode };
+type Item = { id: string; name: string; description: string; taskCount: number; memberCount: number; iconNode: React.ReactNode };
 
 export function ArchivedList({ projects }: { projects: Item[] }) {
   const [pending, start] = useTransition();
-  const [busyId, setBusyId] = useState<number | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Item | null>(null);
 
   return (

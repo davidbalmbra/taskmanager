@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { isUuid } from "@/lib/ids";
 import { and, asc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { Archive } from "lucide-react";
@@ -8,26 +9,29 @@ import { getDb, schema } from "@/lib/db";
 import { FadeIn } from "@/components/motion";
 import { gradient } from "@/lib/colors";
 import { ProjectIcon } from "@/lib/icons";
-import { ProjectAdminBar } from "./project-admin-bar";
-import { MembersButton } from "./members-modal";
+import { ProjectAdminBar } from "../project-admin-bar";
+import { MembersButton } from "../members-modal";
 import { getTaskDetail, listProjectTasks, listStatuses } from "@/lib/tasks";
 import { TaskBoard } from "@/components/tasks/task-board";
 import { TaskDrawer } from "@/components/tasks/task-drawer";
 
-export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
+export default async function ProjectPage(props: PageProps<"/projects/[id]/[[...task]]">) {
   const user = await requireUser();
-  const id = Number((await props.params).id);
-  if (!Number.isInteger(id) || !canSeeProject(user, id)) notFound();
+  const { id, task: taskPath } = await props.params;
+  if (!isUuid(id) || !canSeeProject(user, id)) notFound();
+  // /projects/{project}/{task} opens the task drawer; anything deeper is a 404.
+  if (taskPath && (taskPath.length > 1 || !isUuid(taskPath[0]))) notFound();
+  const taskParam = taskPath?.[0];
   const db = getDb();
   const project = db.select().from(schema.projects).where(eq(schema.projects.id, id)).get();
   if (!project) notFound();
+  // Personal lists live at /personal, never under /projects.
+  if (project.personalOwnerId) redirect(taskParam ? `/personal/${taskParam}` : "/personal");
 
   const members = listProjectMembers(id);
 
   const canManage = canManageProject(user, id);
-  const { task: taskParam } = await props.searchParams;
-  const openTaskId = Number(taskParam);
-  const detail = Number.isInteger(openTaskId) && openTaskId > 0 ? getTaskDetail(user, openTaskId) : null;
+  const detail = isUuid(taskParam) ? getTaskDetail(user, taskParam) : null;
   const statuses = listStatuses();
   const tasks = listProjectTasks(id);
   const candidates = canManage

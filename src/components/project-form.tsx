@@ -10,7 +10,7 @@ import { normalizeIconName } from "@/lib/icon-names";
 import { Button, Input, Label, Textarea, cn } from "./ui";
 import { FormError, Spinner } from "./motion";
 
-type ProjectValues = { id?: number; name: string; description: string; color: string; icon: string };
+type ProjectValues = { id?: string; name: string; description: string; color: string; icon: string };
 
 export function ProjectForm({ project, onDone }: { project?: ProjectValues; onDone?: () => void }) {
   const [state, onSubmit, pending] = useFormAction(project ? updateProjectAction : createProjectAction);

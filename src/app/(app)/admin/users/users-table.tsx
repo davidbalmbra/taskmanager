@@ -20,7 +20,7 @@ function ago(iso: string | null) {
   return `${Math.floor(s / 86400)}d ago`;
 }
 
-export function UsersTable({ users, meId }: { users: Row[]; meId: number }) {
+export function UsersTable({ users, meId, canWelcome }: { users: Row[]; meId: number; canWelcome: boolean }) {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Row | null>(null);
 
@@ -77,7 +77,7 @@ export function UsersTable({ users, meId }: { users: Row[]; meId: number }) {
       </Card>
 
       <Modal open={adding} onClose={() => setAdding(false)} title="Add user">
-        <CreateUserForm onDone={() => setAdding(false)} />
+        <CreateUserForm onDone={() => setAdding(false)} canWelcome={canWelcome} />
       </Modal>
       <Modal open={!!editing} onClose={() => setEditing(null)} title="Edit user">
         {editing && <EditUserForm key={editing.id} user={editing} onDone={() => setEditing(null)} />}
@@ -86,7 +86,7 @@ export function UsersTable({ users, meId }: { users: Row[]; meId: number }) {
   );
 }
 
-function CreateUserForm({ onDone }: { onDone: () => void }) {
+function CreateUserForm({ onDone, canWelcome }: { onDone: () => void; canWelcome: boolean }) {
   const [state, onSubmit, pending] = useFormAction(createUserAction);
   useEffect(() => {
     if (state?.ok) onDone();
@@ -105,7 +105,15 @@ function CreateUserForm({ onDone }: { onDone: () => void }) {
           </Select>
         </div>
       </div>
-      <p className="text-xs text-zinc-500">Share the password with them directly. Once email is set up, invites can be sent automatically.</p>
+      {canWelcome ? (
+        <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3 text-sm">
+          <input type="checkbox" name="sendWelcome" defaultChecked className="h-4 w-4 accent-violet-500" />
+          Send a welcome email with a sign-in link
+        </label>
+      ) : (
+        <p className="text-xs text-zinc-500">Set up email in Settings to send welcome emails too.</p>
+      )}
+      <p className="text-xs text-zinc-500">The password is never emailed. Share it with them directly.</p>
       <FormError message={state?.error} />
       <div className="flex justify-end"><Button type="submit" disabled={pending}>{pending && <Spinner />} Add user</Button></div>
     </form>

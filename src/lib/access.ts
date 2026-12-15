@@ -1,20 +1,40 @@
 import "server-only";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import type { SessionUser } from "./auth";
 
-/** Project ids the user may see. Admins see every project. */
-export function visibleProjectIds(user: SessionUser): number[] | "all" {
+/**
+ * Project ids the user may see. Admins see every shared project ("all"), but a
+ * personal list is only ever visible to its owner, so check personalOwner too.
+ */
+export function visibleProjectIds(user: SessionUser): string[] | "all" {
   if (user.role === "admin") return "all";
-  return getDb()
-    .select({ id: schema.projectMembers.projectId })
-    .from(schema.projectMembers)
-    .where(eq(schema.projectMembers.userId, user.id))
-    .all()
-    .map((r) => r.id);
+  const own = personalProjectId(user.id);
+  return [
+    ...getDb()
+      .select({ id: schema.projectMembers.projectId })
+      .from(schema.projectMembers)
+      .where(eq(schema.projectMembers.userId, user.id))
+      .all()
+      .map((r) => r.id),
+    ...(own ? [own] : []),
+  ];
 }
 
-export function canSeeProject(user: SessionUser, projectId: number) {
+/** The owner's user id when this is someone's personal list, null for shared projects, undefined if it doesn't exist. */
+export function personalOwner(projectId: string): number | null | undefined {
+  const row = getDb().select({ owner: schema.projects.personalOwnerId }).from(schema.projects).where(eq(schema.projects.id, projectId)).get();
+  return row ? row.owner : undefined;
+}
+
+export function personalProjectId(userId: number): string | null {
+  return getDb().select({ id: schema.projects.id }).from(schema.projects).where(eq(schema.projects.personalOwnerId, userId)).get()?.id ?? null;
+}
+
+export function canSeeProject(user: SessionUser, projectId: string) {
+  const owner = personalOwner(projectId);
+  if (owner === undefined) return false;
+  if (owner !== null) return owner === user.id;
   const ids = visibleProjectIds(user);
   return ids === "all" || ids.includes(projectId);
 }
@@ -41,15 +61,17 @@ export function listVisibleProjects(user: SessionUser) {
     .from(schema.projects)
     .where(
       ids === "all"
-        ? undefined
-        : and(inArray(schema.projects.id, ids)),
+        ? isNull(schema.projects.personalOwnerId)
+        : and(isNull(schema.projects.personalOwnerId), inArray(schema.projects.id, ids)),
     )
     .orderBy(asc(schema.projects.archived), asc(schema.projects.name))
     .all();
 }
 
 /** Workspace admins, plus anyone with the Project admin role on this project. */
-export function canManageProject(user: SessionUser, projectId: number) {
+export function canManageProject(user: SessionUser, projectId: string) {
+  // Personal lists have no settings or members to manage.
+  if (personalOwner(projectId) !== null) return false;
   if (user.role === "admin") return true;
   const row = getDb()
     .select({ role: schema.projectMembers.role })
@@ -68,7 +90,12 @@ export type ProjectMember = {
 };
 
 /** Everyone in a project: its explicit members plus all active workspace admins. */
-export function listProjectMembers(projectId: number): ProjectMember[] {
+export function listProjectMembers(projectId: string): ProjectMember[] {
+  const owner = personalOwner(projectId);
+  if (owner) {
+    const u = getDb().select({ id: schema.users.id, name: schema.users.name, email: schema.users.email }).from(schema.users).where(eq(schema.users.id, owner)).get();
+    return u ? [{ ...u, projectRole: "admin" as const }] : [];
+  }
   const rows = getDb()
     .select({
       id: schema.users.id,

@@ -2,7 +2,7 @@
 
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { ChevronRight, ListTodo, MessageSquare, Paperclip, Plus, Search, X } from "lucide-react";
 import type { TaskListItem } from "@/lib/tasks";
 import { PRIORITIES, PRIORITY_META, type Priority } from "@/lib/task-meta";
@@ -12,13 +12,21 @@ import { Spinner } from "@/components/motion";
 import { AvatarStack, DoneCheck, DueChip, PriorityIcon, StatusDot, StatusPill, type MemberLite, type StatusLite } from "./bits";
 import { NewTaskModal } from "./new-task-modal";
 
-type Props = { projectId: number; tasks: TaskListItem[]; statuses: StatusLite[]; members: MemberLite[]; meId: number };
-type Patch = { id: number; statusId: number | null };
+type Props = {
+  projectId: string;
+  tasks: TaskListItem[];
+  statuses: StatusLite[];
+  members: MemberLite[];
+  meId: number;
+  /** Where task links live; defaults to /projects/{id}. */
+  basePath?: string;
+  /** A personal list: no assignees anywhere. */
+  personal?: boolean;
+};
+type Patch = { id: string; statusId: number | null };
 
-export function TaskBoard({ projectId, tasks, statuses, members, meId }: Props) {
+export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath = `/projects/${projectId}`, personal = false }: Props) {
   const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
   const [, start] = useTransition();
   const [optimistic, apply] = useOptimistic(tasks, (list, p: Patch) => list.map((t) => (t.id === p.id ? { ...t, statusId: p.statusId } : t)));
 
@@ -47,13 +55,9 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId }: Props) 
     .map((s) => ({ status: s, items: filtered.filter((t) => t.statusId === s.id) }));
   const orphans = filtered.filter((t) => !statuses.some((s) => s.id === t.statusId));
 
-  const open = (id: number) => {
-    const next = new URLSearchParams(params);
-    next.set("task", String(id));
-    router.push(`${pathname}?${next}`, { scroll: false });
-  };
+  const open = (id: string) => router.push(`${basePath}/${id}`, { scroll: false });
 
-  const setStatus = (id: number, statusId: number) =>
+  const setStatus = (id: string, statusId: number) =>
     start(async () => {
       apply({ id, statusId });
       await updateTaskAction(id, { statusId });
@@ -77,14 +81,14 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId }: Props) 
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tasks…" className="pl-9" aria-label="Search tasks" />
         </div>
-        <div className="w-44">
+        {!personal && <div className="w-44">
           <Select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Assignee filter">
             <option value="any">Anyone</option>
             <option value="me">Assigned to me</option>
             <option value="none">Unassigned</option>
             {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </Select>
-        </div>
+        </div>}
         <div className="w-40">
           <Select value={priority} onChange={(e) => setPriority(e.target.value as typeof priority)} aria-label="Priority filter">
             <option value="any">Any priority</option>
@@ -118,16 +122,18 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId }: Props) 
         </div>
       )}
 
-      {total === 0 ? (
-        <Card className="flex flex-col items-center p-14 text-center">
-          <motion.div animate={{ y: [0, -6, 0] }} transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}>
-            <ListTodo className="mb-3 text-violet-300" size={30} />
+      {total === 0 && (
+        <Card className="mb-4 flex items-center gap-4 p-5">
+          <motion.div animate={{ y: [0, -4, 0] }} transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}>
+            <ListTodo className="text-violet-300" size={26} />
           </motion.div>
-          <p className="font-medium">No tasks yet</p>
-          <p className="mt-1 text-sm text-zinc-400">Create the first one to get this project moving.</p>
-          <Button className="mt-5" onClick={() => setCreating(null)}><Plus size={16} /> New task</Button>
+          <div className="flex-1">
+            <p className="font-medium">No tasks yet</p>
+            <p className="text-sm text-zinc-400">Type into any list below and press Enter, or create one with all the details.</p>
+          </div>
+          <Button onClick={() => setCreating(null)}><Plus size={16} /> New task</Button>
         </Card>
-      ) : (
+      )}
         <LayoutGroup>
           <div className="space-y-4">
             {groups.map(({ status, items }) => (
@@ -157,7 +163,7 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId }: Props) 
                               task={t}
                               status={status}
                               statuses={statuses}
-                              members={members}
+                              members={personal ? [] : members}
                               done={status.isDone}
                               onOpen={() => open(t.id)}
                               onToggle={() => toggle(t)}
@@ -178,7 +184,6 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId }: Props) 
             )}
           </div>
         </LayoutGroup>
-      )}
 
       <NewTaskModal
         open={creating !== false}
@@ -186,6 +191,7 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId }: Props) 
         projectId={projectId}
         statuses={statuses}
         members={members}
+        personal={personal}
         initialStatusId={creating || defaultId}
         onCreated={(id) => open(id)}
       />
@@ -241,7 +247,7 @@ function TaskRow({
 }
 
 /** Type a title, press Enter: the task is created in this status and the field clears, ready for the next one. */
-function QuickAdd({ projectId, status }: { projectId: number; status: StatusLite }) {
+function QuickAdd({ projectId, status }: { projectId: string; status: StatusLite }) {
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
