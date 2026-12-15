@@ -4,10 +4,11 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { canManageProject } from "@/lib/access";
-import { canDeleteTask, defaultStatusId, getTaskForUser, isDoneStatus, listStatuses, logActivity } from "@/lib/tasks";
+import { defaultStatusId, getTaskForUser, isDoneStatus, listStatuses, logActivity } from "@/lib/tasks";
 import { deleteUpload, saveUpload } from "@/lib/storage";
-import type { Priority } from "@/lib/task-meta";
-import { addComment, createTask, refresh, updateTask } from "@/lib/task-ops";
+import { PRIORITIES, type Priority } from "@/lib/task-meta";
+import { addComment, createTask, deleteTask, refresh, updateTask } from "@/lib/task-ops";
+import { z } from "zod";
 
 type Result = { ok?: boolean; error?: string; id?: string };
 
@@ -50,16 +51,74 @@ export async function toggleTaskDoneAction(taskId: string): Promise<Result> {
 
 export async function deleteTaskAction(taskId: string): Promise<Result> {
   const me = await requireUser();
-  const task = getTaskForUser(me, taskId);
-  if (!task) return { error: "Task not found." };
-  if (!canDeleteTask(me, task)) return { error: "Only the task's creator or a project admin can delete it." };
+  return deleteTask(me, taskId);
+}
+
+const bulkSchema = z.object({
+  ids: z.array(z.string()).min(1).max(500),
+  statusId: z.number().int().optional(),
+  /** true = move to the first done status, false = back to the default status. */
+  done: z.boolean().optional(),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  priority: z.enum(PRIORITIES).optional(),
+  addAssignee: z.number().int().optional(),
+  removeAssignee: z.number().int().optional(),
+  clearAssignees: z.boolean().optional(),
+});
+
+type BulkResult = { ok?: boolean; error?: string; changed?: number; skipped?: number };
+
+/** Applies one change to many tasks, with the same checks, activity and emails as editing them one by one. */
+export async function bulkUpdateTasksAction(input: z.input<typeof bulkSchema>): Promise<BulkResult> {
+  const me = await requireUser();
+  const parsed = bulkSchema.safeParse(input);
+  if (!parsed.success) return { error: "That change isn't valid." };
+  const b = parsed.data;
+  const statuses = listStatuses();
+  const doneTarget = b.done === undefined ? undefined : b.done ? statuses.find((s) => s.isDone)?.id : defaultStatusId();
+  if (b.done !== undefined && !doneTarget) return { error: "No status is marked as done. An admin can set one in Settings." };
   const db = getDb();
-  const stored = db.select({ s: schema.attachments.storedName }).from(schema.attachments).where(eq(schema.attachments.taskId, taskId)).all();
-  db.delete(schema.tasks).where(eq(schema.tasks.id, taskId)).run();
-  await Promise.all(stored.map((r) => deleteUpload(r.s)));
-  logActivity({ projectId: task.projectId, userId: me.id, type: "task.deleted", data: { title: task.title } });
-  refresh(task.projectId, me, `deleted “${task.title}”`);
-  return { ok: true };
+  const projects = new Set<string>();
+  let changed = 0;
+  let skipped = 0;
+  for (const id of new Set(b.ids)) {
+    const patch: Parameters<typeof updateTask>[2] = {};
+    if (b.statusId !== undefined) patch.statusId = b.statusId;
+    if (doneTarget) patch.statusId = doneTarget;
+    if (b.dueDate !== undefined) patch.dueDate = b.dueDate;
+    if (b.priority !== undefined) patch.priority = b.priority;
+    if (b.addAssignee !== undefined || b.removeAssignee !== undefined || b.clearAssignees) {
+      const current = db.select({ u: schema.taskAssignees.userId }).from(schema.taskAssignees).where(eq(schema.taskAssignees.taskId, id)).all().map((r) => r.u);
+      let next = b.clearAssignees ? [] : current;
+      if (b.addAssignee !== undefined && !next.includes(b.addAssignee)) next = [...next, b.addAssignee];
+      if (b.removeAssignee !== undefined) next = next.filter((u) => u !== b.removeAssignee);
+      patch.assigneeIds = next;
+    }
+    const r = updateTask(me, id, patch, { quiet: true });
+    if (r.ok && r.projectId) {
+      changed++;
+      projects.add(r.projectId);
+    } else skipped++;
+  }
+  for (const p of projects) refresh(p, me, `updated ${changed} task${changed === 1 ? "" : "s"}`);
+  return { ok: true, changed, skipped };
+}
+
+export async function bulkDeleteTasksAction(ids: string[]): Promise<BulkResult> {
+  const me = await requireUser();
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 500) return { error: "Pick between 1 and 500 tasks." };
+  const projects = new Set<string>();
+  let changed = 0;
+  let skipped = 0;
+  for (const id of new Set(ids.map(String))) {
+    const r = await deleteTask(me, id, { quiet: true });
+    if (r.ok && r.projectId) {
+      changed++;
+      projects.add(r.projectId);
+    } else skipped++;
+  }
+  for (const p of projects) refresh(p, me, `deleted ${changed} task${changed === 1 ? "" : "s"}`);
+  return { ok: true, changed, skipped };
 }
 
 export async function addCommentAction(taskId: string, form: FormData): Promise<Result> {

@@ -4,10 +4,11 @@ import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { LIVE_EVENT } from "@/components/live-updates";
 import { useRouter } from "next/navigation";
-import { ChevronRight, ListTodo, MessageSquare, Paperclip, Plus, Search, X } from "lucide-react";
+import { Check, ChevronRight, ListTodo, Minus, MessageSquare, Paperclip, Plus, Search, X } from "lucide-react";
 import type { TaskListItem } from "@/lib/tasks";
 import { PRIORITIES, PRIORITY_META, type Priority } from "@/lib/task-meta";
-import { createTaskAction, toggleTaskDoneAction, updateTaskAction } from "@/app/actions/tasks";
+import { bulkDeleteTasksAction, bulkUpdateTasksAction, createTaskAction, toggleTaskDoneAction, updateTaskAction } from "@/app/actions/tasks";
+import { BulkBar, type BulkChange } from "./bulk-bar";
 import { Button, Card, Input, cn } from "@/components/ui";
 import { SelectMenu } from "@/components/popover";
 import { saveBoardFiltersAction } from "@/app/actions/prefs";
@@ -31,12 +32,15 @@ type Props = {
   /** This user's saved filters for this list. */
   initialFilters?: BoardFilters | null;
 };
-type Patch = { id: string } & Partial<Pick<TaskListItem, "statusId" | "priority" | "assigneeIds">>;
+type Patch = { id: string; removed?: boolean } & Partial<Pick<TaskListItem, "statusId" | "priority" | "assigneeIds" | "dueDate">>;
 
 export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath = `/projects/${projectId}`, personal = false, initialFilters }: Props) {
   const router = useRouter();
   const [, start] = useTransition();
-  const [optimistic, apply] = useOptimistic(tasks, (list, p: Patch) => list.map((t) => (t.id === p.id ? { ...t, ...p } : t)));
+  const [optimistic, apply] = useOptimistic(tasks, (list, patches: Patch | Patch[]) => {
+    const byId = new Map((Array.isArray(patches) ? patches : [patches]).map((p) => [p.id, p]));
+    return list.filter((t) => !byId.get(t.id)?.removed).map((t) => (byId.has(t.id) ? { ...t, ...byId.get(t.id), removed: undefined } : t));
+  });
 
   // Rows someone else just changed get a short glow.
   const [flashes, setFlashes] = useState<Record<string, number>>({});
@@ -104,6 +108,94 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
       await toggleTaskDoneAction(t.id);
     });
 
+  // ── Selecting several tasks to change at once ─────────────────────────
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [bulkBusy, startBulk] = useTransition();
+  const [bulkNote, setBulkNote] = useState<string | null>(null);
+  // Only tasks still on screen count (others may have been filtered out or deleted).
+  const visibleRows = groups.flatMap((g) => (collapsed[g.status.id] ? [] : g.items));
+  // Tasks hidden by search, filters or "hide done" drop out, so nothing changes that you can't see.
+  const selected = groups.flatMap((g) => g.items).filter((t) => picked.has(t.id));
+  const selectedIds = selected.map((t) => t.id);
+  // Forget picks that went out of view, so they don't come back selected later.
+  if (selectedIds.length !== picked.size) setPicked(new Set(selectedIds));
+  const setSel = (ids: Iterable<string>) => setPicked(new Set(ids));
+
+  const pick = (id: string, shift: boolean) => {
+    if (shift && anchor) {
+      const order = visibleRows.map((t) => t.id);
+      const a = order.indexOf(anchor);
+      const b = order.indexOf(id);
+      if (a >= 0 && b >= 0) {
+        const range = order.slice(Math.min(a, b), Math.max(a, b) + 1);
+        setSel(new Set([...picked, ...range]));
+        return;
+      }
+    }
+    const next = new Set(picked);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setPicked(next);
+    setAnchor(id);
+  };
+
+  const pickGroup = (items: TaskListItem[]) => {
+    const all = items.length > 0 && items.every((t) => picked.has(t.id));
+    const next = new Set(picked);
+    for (const t of items) {
+      if (all) next.delete(t.id);
+      else next.add(t.id);
+    }
+    setPicked(next);
+  };
+
+  useEffect(() => {
+    if (picked.size === 0) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("[data-popover], [role=dialog]")) setPicked(new Set());
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [picked.size]);
+
+  const assignedCounts = selected.reduce<Record<number, number>>((m, t) => {
+    for (const id of t.assigneeIds) m[id] = (m[id] ?? 0) + 1;
+    return m;
+  }, {});
+  const allDone = selected.length > 0 && selected.every((t) => doneIds.has(t.statusId ?? -1));
+
+  const report = (r: { error?: string; changed?: number; skipped?: number }, verb: string) => {
+    if (r.error) setBulkNote(r.error);
+    else if (r.skipped) setBulkNote(`${verb} ${r.changed}. ${r.skipped} couldn't be changed (you may not have permission).`);
+    else setBulkNote(null);
+  };
+
+  const bulkChange = (c: BulkChange) =>
+    startBulk(async () => {
+      const ids = selectedIds;
+      apply(
+        selected.map((t) => {
+          if ("statusId" in c) return { id: t.id, statusId: c.statusId };
+          if ("done" in c) return { id: t.id, statusId: c.done ? firstDone : defaultId };
+          if ("dueDate" in c) return { id: t.id, dueDate: c.dueDate };
+          if ("priority" in c) return { id: t.id, priority: c.priority };
+          if ("addAssignee" in c) return { id: t.id, assigneeIds: t.assigneeIds.includes(c.addAssignee) ? t.assigneeIds : [...t.assigneeIds, c.addAssignee] };
+          if ("removeAssignee" in c) return { id: t.id, assigneeIds: t.assigneeIds.filter((a) => a !== c.removeAssignee) };
+          return { id: t.id, assigneeIds: [] };
+        }),
+      );
+      report(await bulkUpdateTasksAction({ ids, ...c }), "Updated");
+    });
+
+  const bulkDelete = () =>
+    startBulk(async () => {
+      const ids = selectedIds;
+      apply(ids.map((id) => ({ id, removed: true })));
+      setPicked(new Set());
+      report(await bulkDeleteTasksAction(ids), "Deleted");
+    });
+
   const filtersOn = query || who !== "any" || priority !== "any";
   const total = optimistic.length;
   const doneCount = optimistic.filter((t) => doneIds.has(t.statusId ?? -1)).length;
@@ -157,7 +249,15 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
           <div className="space-y-4">
             {groups.map(({ status, items }) => (
               <Card key={status.id} className="overflow-hidden">
-                <div className="flex items-center gap-2.5 px-4 py-3">
+                <div className="group/head flex items-center gap-2.5 px-4 py-3">
+                  {items.length > 0 && (
+                    <SelectBox
+                      state={items.every((t) => picked.has(t.id)) ? "all" : items.some((t) => picked.has(t.id)) ? "some" : "none"}
+                      label={`Select all in ${status.name}`}
+                      revealed={picked.size > 0}
+                      onToggle={() => pickGroup(items)}
+                    />
+                  )}
                   <button
                     onClick={() => setCollapsed((c) => ({ ...c, [status.id]: !c[status.id] }))}
                     className="flex flex-1 cursor-pointer items-center gap-2.5 text-left"
@@ -185,6 +285,9 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
                               members={personal ? [] : members}
                               done={status.isDone}
                               flash={flashes[t.id]}
+                              selected={picked.has(t.id)}
+                              selecting={picked.size > 0}
+                              onSelect={(shift) => pick(t.id, shift)}
                               onOpen={() => open(t.id)}
                               onToggle={() => toggle(t)}
                               onStatus={(sid) => setStatus(t.id, sid)}
@@ -207,6 +310,34 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
           </div>
         </LayoutGroup>
 
+      <BulkBar
+        count={selected.length}
+        statuses={statuses}
+        members={members}
+        assignedCounts={assignedCounts}
+        allDone={allDone}
+        personal={personal}
+        busy={bulkBusy}
+        onChange={bulkChange}
+        onDelete={bulkDelete}
+        onClear={() => setPicked(new Set())}
+      />
+      <AnimatePresence>
+        {bulkNote && (
+          <motion.p
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setBulkNote(null)}
+            className="mt-4 cursor-pointer rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-200"
+          >
+            {bulkNote}
+          </motion.p>
+        )}
+      </AnimatePresence>
+      {/* Room so the floating bar never covers the last row. */}
+      {selected.length > 0 && <div className="h-20" />}
+
       <NewTaskModal
         open={creating !== false}
         onClose={() => setCreating(false)}
@@ -222,8 +353,12 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
 }
 
 function TaskRow({
-  task, status, statuses, members, done, onOpen, onToggle, onStatus, onPriority, onAssignees, flash,
+  task, status, statuses, members, done, onOpen, onToggle, onStatus, onPriority, onAssignees, flash, selected, selecting, onSelect,
 }: {
+  selected: boolean;
+  /** Something is selected, so every row shows its box. */
+  selecting: boolean;
+  onSelect: (shift: boolean) => void;
   onPriority: (p: Priority) => void;
   /** Absent on personal lists, which have no assignees. */
   onAssignees?: (ids: number[]) => void;
@@ -245,9 +380,20 @@ function TaskRow({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ type: "spring", stiffness: 400, damping: 34 }}
-      onClick={onOpen}
-      className="group relative flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-white/[0.04] px-4 py-2.5 last:border-b-0 hover:bg-white/[0.03]"
+      onClick={(e) => {
+        // While picking tasks, a click (or Cmd/Ctrl/Shift-click) on the row selects instead of opening.
+        if (selecting || e.metaKey || e.ctrlKey || e.shiftKey) {
+          e.preventDefault();
+          onSelect(e.shiftKey);
+        } else onOpen();
+      }}
+      aria-selected={selected}
+      className={cn(
+        "group relative flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-white/[0.04] px-4 py-2.5 last:border-b-0 transition-colors",
+        selected ? "bg-violet-500/[0.09] hover:bg-violet-500/[0.12]" : "hover:bg-white/[0.03]",
+      )}
     >
+      {selected && <motion.span layoutId={`sel-${task.id}`} aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-gradient-to-b from-violet-400 to-fuchsia-400" />}
       {flash && (
         <motion.span
           key={flash}
@@ -258,6 +404,7 @@ function TaskRow({
           transition={{ duration: 2.2, ease: "easeOut" }}
         />
       )}
+      <SelectBox state={selected ? "all" : "none"} label={`Select ${task.title}`} revealed={selecting} onToggle={(shift) => onSelect(shift)} />
       <DoneCheck done={done} onToggle={onToggle} statusColor={done ? status.color : undefined} />
       <span className="flex shrink-0" onClick={(e) => e.stopPropagation()}>
         <SelectMenu
@@ -272,7 +419,7 @@ function TaskRow({
           <PriorityIcon p={task.priority} />
         </SelectMenu>
       </span>
-      <span className={cn("min-w-0 flex-1 truncate text-sm transition-colors max-sm:basis-[calc(100%-4.5rem)]", done ? "text-zinc-500 line-through" : "text-zinc-100")}>{task.title}</span>
+      <span className={cn("min-w-0 flex-1 truncate text-sm transition-colors max-sm:basis-[calc(100%-6.25rem)]", done ? "text-zinc-500 line-through" : "text-zinc-100")}>{task.title}</span>
       <span className="flex items-center gap-3 max-sm:w-full max-sm:justify-end">
       <span className="hidden items-center gap-3 text-xs text-zinc-500 sm:flex">
         {task.commentCount > 0 && <span className="flex items-center gap-1"><MessageSquare size={12} /> {task.commentCount}</span>}
@@ -348,5 +495,39 @@ function QuickAdd({ projectId, status }: { projectId: string; status: StatusLite
       </label>
       {error && <p className="px-4 pb-2 text-xs text-red-300">{error}</p>}
     </div>
+  );
+}
+
+/**
+ * A square tick box for picking tasks. It stays out of the way (shown on hover) until something
+ * is selected, then shows on every row. Always shown on touch screens, which have no hover.
+ */
+function SelectBox({ state, label, revealed, onToggle }: { state: "all" | "some" | "none"; label: string; revealed: boolean; onToggle: (shift: boolean) => void }) {
+  const on = state !== "none";
+  return (
+    <motion.button
+      type="button"
+      role="checkbox"
+      aria-checked={state === "all" ? true : state === "some" ? "mixed" : false}
+      aria-label={label}
+      whileTap={{ scale: 0.8 }}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle(e.shiftKey);
+      }}
+      className={cn(
+        "relative flex h-[18px] w-[18px] shrink-0 cursor-pointer items-center justify-center rounded-[5px] border transition-all",
+        on ? "border-transparent bg-gradient-to-br from-violet-500 to-fuchsia-500 text-on-accent shadow-md shadow-violet-500/30" : "border-white/25 hover:border-white/50",
+        !on && !revealed && "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-hover/head:opacity-100 [@media(hover:none)]:opacity-100",
+      )}
+    >
+      <AnimatePresence initial={false}>
+        {on && (
+          <motion.span key={state} initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} transition={{ type: "spring", stiffness: 600, damping: 22 }}>
+            {state === "all" ? <Check size={12} strokeWidth={3.5} /> : <Minus size={12} strokeWidth={3.5} />}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </motion.button>
   );
 }

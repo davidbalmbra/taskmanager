@@ -7,8 +7,9 @@ import { publish } from "@/lib/realtime";
 import { getDb, schema } from "@/lib/db";
 import type { SessionUser } from "@/lib/auth";
 import { canSeeProject, listProjectMembers } from "@/lib/access";
-import { defaultStatusId, getTaskForUser, isDoneStatus, listStatuses, logActivity } from "@/lib/tasks";
+import { canDeleteTask, defaultStatusId, getTaskForUser, isDoneStatus, listStatuses, logActivity } from "@/lib/tasks";
 import { PRIORITIES } from "@/lib/task-meta";
+import { deleteUpload } from "@/lib/storage";
 import { notifyAssigned, notifyComment, notifyStatus } from "@/lib/email/notify";
 
 /**
@@ -85,7 +86,7 @@ export const updateSchema = z.object({
   assigneeIds: z.array(z.number().int()).optional(),
 });
 
-export function updateTask(me: SessionUser, taskId: string, patch: z.input<typeof updateSchema>): OpResult {
+export function updateTask(me: SessionUser, taskId: string, patch: z.input<typeof updateSchema>, opts: { quiet?: boolean } = {}): OpResult & { projectId?: string } {
   const task = getTaskForUser(me, taskId);
   if (!task) return { error: "Task not found." };
   const parsed = updateSchema.safeParse(patch);
@@ -141,8 +142,9 @@ export function updateTask(me: SessionUser, taskId: string, patch: z.input<typeo
       log("task.assignees", { added: names(added), removed: names(removed) });
     }
   }
-  refresh(task.projectId, me, summary, taskId);
-  return { ok: true };
+  // Bulk edits refresh once at the end instead of once per task.
+  if (!opts.quiet) refresh(task.projectId, me, summary, taskId);
+  return { ok: true, projectId: task.projectId };
 }
 
 export function addComment(me: SessionUser, taskId: string, rawBody: string, uploads: Upload[] = []): OpResult {
@@ -160,4 +162,18 @@ export function addComment(me: SessionUser, taskId: string, rawBody: string, upl
   after(() => notifyComment(me, taskId, body, uploads.length));
   refresh(task.projectId, me, `commented on “${task.title}”`, taskId);
   return { ok: true, id: String(id) };
+}
+
+/** Deletes a task with its comments and files, if the person may (creator or project admin). */
+export async function deleteTask(me: SessionUser, taskId: string, opts: { quiet?: boolean } = {}): Promise<OpResult & { projectId?: string }> {
+  const task = getTaskForUser(me, taskId);
+  if (!task) return { error: "Task not found." };
+  if (!canDeleteTask(me, task)) return { error: "Only the task's creator or a project admin can delete it." };
+  const db = getDb();
+  const stored = db.select({ s: schema.attachments.storedName }).from(schema.attachments).where(eq(schema.attachments.taskId, taskId)).all();
+  db.delete(schema.tasks).where(eq(schema.tasks.id, taskId)).run();
+  await Promise.all(stored.map((r) => deleteUpload(r.s)));
+  logActivity({ projectId: task.projectId, userId: me.id, type: "task.deleted", data: { title: task.title } });
+  if (!opts.quiet) refresh(task.projectId, me, `deleted “${task.title}”`);
+  return { ok: true, projectId: task.projectId };
 }
