@@ -68,6 +68,8 @@ export const projectMembers = sqliteTable(
     userId: integer("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    /** Project admins can edit the project and manage its members. */
+    role: text("role", { enum: ["admin", "member"] }).notNull().default("member"),
     addedAt: createdAt(),
   },
   (t) => [

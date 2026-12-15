@@ -15,6 +15,13 @@
       "when": 1797347532911,
       "tag": "0001_user_theme",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797348226633,
+      "tag": "0002_project_member_role",
+      "breakpoints": true
     }
   ]
 }

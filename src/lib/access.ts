@@ -46,3 +46,14 @@ export function listVisibleProjects(user: SessionUser) {
     .orderBy(asc(schema.projects.archived), asc(schema.projects.name))
     .all();
 }
+
+/** Workspace admins, plus anyone with the Project admin role on this project. */
+export function canManageProject(user: SessionUser, projectId: number) {
+  if (user.role === "admin") return true;
+  const row = getDb()
+    .select({ role: schema.projectMembers.role })
+    .from(schema.projectMembers)
+    .where(and(eq(schema.projectMembers.projectId, projectId), eq(schema.projectMembers.userId, user.id)))
+    .get();
+  return row?.role === "admin";
+}

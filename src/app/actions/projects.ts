@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdmin, requireUser } from "@/lib/auth";
+import { canManageProject } from "@/lib/access";
 import { COLOR_NAMES } from "@/lib/colors";
 import type { FormState } from "./auth";
 
@@ -31,9 +32,17 @@ export async function createProjectAction(_: FormState, form: FormData): Promise
   redirect(`/projects/${p.id}`);
 }
 
+async function requireProjectManager(projectId: number) {
+  const user = await requireUser();
+  if (!Number.isInteger(projectId) || !canManageProject(user, projectId)) {
+    throw new Error("You don't have permission to manage this project.");
+  }
+  return user;
+}
+
 export async function updateProjectAction(_: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
   const id = Number(form.get("id"));
+  await requireProjectManager(id);
   const parsed = projectSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   getDb().update(schema.projects).set(parsed.data).where(eq(schema.projects.id, id)).run();
@@ -42,28 +51,50 @@ export async function updateProjectAction(_: FormState, form: FormData): Promise
 }
 
 export async function setProjectArchivedAction(id: number, archived: boolean) {
-  await requireAdmin();
-  getDb().update(schema.projects).set({ archived }).where(eq(schema.projects.id, id)).run();
-  revalidatePath("/projects", "layout");
+  const me = await requireAdmin();
+  const db = getDb();
+  db.update(schema.projects).set({ archived }).where(eq(schema.projects.id, id)).run();
+  db.insert(schema.activity).values({ projectId: id, userId: me.id, type: archived ? "project.archived" : "project.restored" }).run();
+  revalidatePath("/", "layout");
 }
 
+/** Only archived projects can be deleted, so nothing is lost by accident. */
 export async function deleteProjectAction(id: number) {
   await requireAdmin();
-  getDb().delete(schema.projects).where(eq(schema.projects.id, id)).run();
-  revalidatePath("/projects", "layout");
-  redirect("/projects");
+  const db = getDb();
+  const project = db.select({ archived: schema.projects.archived }).from(schema.projects).where(eq(schema.projects.id, id)).get();
+  if (!project) return;
+  if (!project.archived) throw new Error("Archive the project before deleting it.");
+  db.delete(schema.projects).where(eq(schema.projects.id, id)).run();
+  revalidatePath("/", "layout");
 }
 
-export async function addMemberAction(projectId: number, userId: number) {
-  await requireAdmin();
-  getDb().insert(schema.projectMembers).values({ projectId, userId }).onConflictDoNothing().run();
-  revalidatePath(`/projects/${projectId}`);
+const roleSchema = z.enum(["admin", "member"]);
+
+export async function addMemberAction(projectId: number, userId: number, role: "admin" | "member" = "member") {
+  await requireProjectManager(projectId);
+  const r = roleSchema.parse(role);
+  const db = getDb();
+  const target = db.select({ id: schema.users.id }).from(schema.users)
+    .where(and(eq(schema.users.id, userId), eq(schema.users.active, true))).get();
+  if (!target) throw new Error("That user doesn't exist or is disabled.");
+  db.insert(schema.projectMembers).values({ projectId, userId, role: r }).onConflictDoNothing().run();
+  revalidatePath("/", "layout");
+}
+
+export async function setMemberRoleAction(projectId: number, userId: number, role: "admin" | "member") {
+  await requireProjectManager(projectId);
+  getDb().update(schema.projectMembers)
+    .set({ role: roleSchema.parse(role) })
+    .where(and(eq(schema.projectMembers.projectId, projectId), eq(schema.projectMembers.userId, userId)))
+    .run();
+  revalidatePath("/", "layout");
 }
 
 export async function removeMemberAction(projectId: number, userId: number) {
-  await requireAdmin();
+  await requireProjectManager(projectId);
   getDb().delete(schema.projectMembers)
     .where(and(eq(schema.projectMembers.projectId, projectId), eq(schema.projectMembers.userId, userId)))
     .run();
-  revalidatePath(`/projects/${projectId}`);
+  revalidatePath("/", "layout");
 }
