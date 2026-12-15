@@ -269,7 +269,8 @@ export function recentActivity(user: SessionUser, limit = 12): ActivityItem[] {
     .limit(limit * 4)
     .all();
   return rows
-    .filter((r) => !r.archived && (r.owner === null || r.owner === user.id))
+    // Only task events: project events (created, archived, restored…) have no task to show.
+    .filter((r) => r.type.startsWith("task.") && r.taskTitle && !r.archived && (r.owner === null || r.owner === user.id))
     .slice(0, limit)
     .map((r) => {
       let data: Record<string, unknown> = {};
