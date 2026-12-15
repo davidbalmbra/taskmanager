@@ -1,16 +1,18 @@
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import Link from "next/link";
-import { Archive, ListTodo } from "lucide-react";
+import { Archive } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { canManageProject, canSeeProject, listProjectMembers } from "@/lib/access";
 import { getDb, schema } from "@/lib/db";
-import { Card } from "@/components/ui";
 import { FadeIn } from "@/components/motion";
 import { gradient } from "@/lib/colors";
 import { ProjectIcon } from "@/lib/icons";
 import { ProjectAdminBar } from "./project-admin-bar";
 import { MembersButton } from "./members-modal";
+import { getTaskDetail, listProjectTasks, listStatuses } from "@/lib/tasks";
+import { TaskBoard } from "@/components/tasks/task-board";
+import { TaskDrawer } from "@/components/tasks/task-drawer";
 
 export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   const user = await requireUser();
@@ -23,6 +25,11 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
   const members = listProjectMembers(id);
 
   const canManage = canManageProject(user, id);
+  const { task: taskParam } = await props.searchParams;
+  const openTaskId = Number(taskParam);
+  const detail = Number.isInteger(openTaskId) && openTaskId > 0 ? getTaskDetail(user, openTaskId) : null;
+  const statuses = listStatuses();
+  const tasks = listProjectTasks(id);
   const candidates = canManage
     ? db.select({ id: schema.users.id, name: schema.users.name, email: schema.users.email })
         .from(schema.users).where(and(eq(schema.users.active, true), eq(schema.users.role, "user"))).orderBy(asc(schema.users.name)).all()
@@ -54,12 +61,9 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
       </div>
 
       <FadeIn delay={0.1}>
-        <Card className="flex flex-col items-center p-14 text-center">
-          <ListTodo className="mb-3 text-violet-300" size={28} />
-          <p className="font-medium">Tasks are coming next</p>
-          <p className="mt-1 text-sm text-zinc-400">Tasks, comments and attachments arrive in the next build step.</p>
-        </Card>
+        <TaskBoard projectId={id} tasks={tasks} statuses={statuses} members={members} meId={user.id} />
       </FadeIn>
+      <TaskDrawer detail={detail && detail.projectId === id ? detail : null} statuses={statuses} members={members} meId={user.id} />
     </div>
   );
 }

@@ -1,8 +1,10 @@
 import clsx from "clsx";
+import { twMerge } from "tailwind-merge";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 
+/** Joins class names; later Tailwind classes override earlier ones (e.g. a custom padding). */
 export function cn(...args: Parameters<typeof clsx>) {
-  return clsx(...args);
+  return twMerge(clsx(...args));
 }
 
 type Variant = "primary" | "ghost" | "danger" | "subtle";

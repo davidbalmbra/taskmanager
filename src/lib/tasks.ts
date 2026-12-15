@@ -1,0 +1,137 @@
+import "server-only";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { getDb, schema } from "./db";
+import { canManageProject, canSeeProject } from "./access";
+import type { SessionUser } from "./auth";
+
+export function listStatuses() {
+  return getDb().select().from(schema.statuses).orderBy(asc(schema.statuses.position), asc(schema.statuses.id)).all();
+}
+
+export function defaultStatusId() {
+  const all = listStatuses();
+  return (all.find((s) => s.isDefault) ?? all.find((s) => !s.isDone) ?? all[0])?.id ?? null;
+}
+
+export function isDoneStatus(statusId: number | null) {
+  if (!statusId) return false;
+  return Boolean(getDb().select({ d: schema.statuses.isDone }).from(schema.statuses).where(eq(schema.statuses.id, statusId)).get()?.d);
+}
+
+export function logActivity(entry: { projectId: number; taskId?: number | null; userId: number | null; type: string; data?: Record<string, unknown> }) {
+  getDb()
+    .insert(schema.activity)
+    .values({ ...entry, taskId: entry.taskId ?? null, data: JSON.stringify(entry.data ?? {}) })
+    .run();
+}
+
+export type TaskListItem = {
+  id: number;
+  title: string;
+  statusId: number | null;
+  priority: "low" | "medium" | "high" | "urgent";
+  dueDate: string | null;
+  createdAt: string;
+  completedAt: string | null;
+  assigneeIds: number[];
+  commentCount: number;
+  attachmentCount: number;
+};
+
+export function listProjectTasks(projectId: number): TaskListItem[] {
+  const db = getDb();
+  const rows = db.select().from(schema.tasks).where(eq(schema.tasks.projectId, projectId)).orderBy(desc(schema.tasks.createdAt)).all();
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const assignees = db.select().from(schema.taskAssignees).where(inArray(schema.taskAssignees.taskId, ids)).all();
+  const comments = db.select({ taskId: schema.comments.taskId }).from(schema.comments).where(inArray(schema.comments.taskId, ids)).all();
+  const files = db.select({ taskId: schema.attachments.taskId }).from(schema.attachments).where(inArray(schema.attachments.taskId, ids)).all();
+  const countBy = (list: { taskId: number }[]) => list.reduce<Record<number, number>>((m, r) => ((m[r.taskId] = (m[r.taskId] ?? 0) + 1), m), {});
+  const c = countBy(comments);
+  const f = countBy(files);
+  return rows.map((t) => ({
+    id: t.id,
+    title: t.title,
+    statusId: t.statusId,
+    priority: t.priority,
+    dueDate: t.dueDate,
+    createdAt: t.createdAt.toISOString(),
+    completedAt: t.completedAt?.toISOString() ?? null,
+    assigneeIds: assignees.filter((a) => a.taskId === t.id).map((a) => a.userId),
+    commentCount: c[t.id] ?? 0,
+    attachmentCount: f[t.id] ?? 0,
+  }));
+}
+
+/** Loads a task and checks the user may see it. Returns null if not. */
+export function getTaskForUser(user: SessionUser, taskId: number) {
+  const task = getDb().select().from(schema.tasks).where(eq(schema.tasks.id, taskId)).get();
+  if (!task || !canSeeProject(user, task.projectId)) return null;
+  return task;
+}
+
+export function canDeleteTask(user: SessionUser, task: { projectId: number; createdById: number | null }) {
+  return task.createdById === user.id || canManageProject(user, task.projectId);
+}
+
+export type TaskDetail = NonNullable<ReturnType<typeof getTaskDetail>>;
+
+export function getTaskDetail(user: SessionUser, taskId: number) {
+  const task = getTaskForUser(user, taskId);
+  if (!task) return null;
+  const db = getDb();
+  const author = (id: number | null) =>
+    id ? db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(eq(schema.users.id, id)).get() ?? null : null;
+
+  const comments = db
+    .select({ id: schema.comments.id, body: schema.comments.body, createdAt: schema.comments.createdAt, updatedAt: schema.comments.updatedAt, userId: schema.comments.userId, userName: schema.users.name })
+    .from(schema.comments)
+    .leftJoin(schema.users, eq(schema.comments.userId, schema.users.id))
+    .where(eq(schema.comments.taskId, taskId))
+    .orderBy(asc(schema.comments.createdAt), asc(schema.comments.id))
+    .all();
+  const attachments = db
+    .select({ id: schema.attachments.id, fileName: schema.attachments.fileName, mimeType: schema.attachments.mimeType, size: schema.attachments.size, commentId: schema.attachments.commentId, userId: schema.attachments.userId, userName: schema.users.name, createdAt: schema.attachments.createdAt })
+    .from(schema.attachments)
+    .leftJoin(schema.users, eq(schema.attachments.userId, schema.users.id))
+    .where(eq(schema.attachments.taskId, taskId))
+    .orderBy(asc(schema.attachments.createdAt))
+    .all();
+  const activity = db
+    .select({ id: schema.activity.id, type: schema.activity.type, data: schema.activity.data, createdAt: schema.activity.createdAt, userName: schema.users.name })
+    .from(schema.activity)
+    .leftJoin(schema.users, eq(schema.activity.userId, schema.users.id))
+    .where(and(eq(schema.activity.taskId, taskId)))
+    .orderBy(asc(schema.activity.createdAt), asc(schema.activity.id))
+    .all();
+  const assigneeIds = db.select({ userId: schema.taskAssignees.userId }).from(schema.taskAssignees).where(eq(schema.taskAssignees.taskId, taskId)).all().map((r) => r.userId);
+
+  return {
+    id: task.id,
+    projectId: task.projectId,
+    title: task.title,
+    description: task.description,
+    statusId: task.statusId,
+    priority: task.priority,
+    dueDate: task.dueDate,
+    assigneeIds,
+    createdAt: task.createdAt.toISOString(),
+    updatedAt: task.updatedAt.toISOString(),
+    completedAt: task.completedAt?.toISOString() ?? null,
+    createdBy: author(task.createdById),
+    canDelete: canDeleteTask(user, task),
+    comments: comments.map((c) => ({
+      ...c,
+      createdAt: c.createdAt.toISOString(),
+      updatedAt: c.updatedAt?.toISOString() ?? null,
+      canEdit: c.userId === user.id,
+      canDelete: c.userId === user.id || canManageProject(user, task.projectId),
+    })),
+    attachments: attachments.map((a) => ({
+      ...a,
+      createdAt: a.createdAt.toISOString(),
+      canDelete: a.userId === user.id || canManageProject(user, task.projectId),
+    })),
+    activity: activity.map((a) => ({ ...a, data: JSON.parse(a.data) as Record<string, unknown>, createdAt: a.createdAt.toISOString() })),
+  };
+}

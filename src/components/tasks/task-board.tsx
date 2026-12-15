@@ -1,0 +1,237 @@
+"use client";
+
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ChevronRight, ListTodo, MessageSquare, Paperclip, Plus, Search, X } from "lucide-react";
+import type { TaskListItem } from "@/lib/tasks";
+import { PRIORITIES, PRIORITY_META, type Priority } from "@/lib/task-meta";
+import { toggleTaskDoneAction, updateTaskAction } from "@/app/actions/tasks";
+import { Button, Card, Input, Select, cn } from "@/components/ui";
+import { AvatarStack, DoneCheck, DueChip, PriorityIcon, StatusDot, type MemberLite, type StatusLite } from "./bits";
+import { NewTaskModal } from "./new-task-modal";
+
+type Props = { projectId: number; tasks: TaskListItem[]; statuses: StatusLite[]; members: MemberLite[]; meId: number };
+type Patch = { id: number; statusId: number | null };
+
+export function TaskBoard({ projectId, tasks, statuses, members, meId }: Props) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const [, start] = useTransition();
+  const [optimistic, apply] = useOptimistic(tasks, (list, p: Patch) => list.map((t) => (t.id === p.id ? { ...t, statusId: p.statusId } : t)));
+
+  const [query, setQuery] = useState("");
+  const [who, setWho] = useState("any");
+  const [priority, setPriority] = useState<"any" | Priority>("any");
+  const [showDone, setShowDone] = useState(true);
+  const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
+  const [creating, setCreating] = useState<number | null | false>(false);
+
+  const doneIds = new Set(statuses.filter((s) => s.isDone).map((s) => s.id));
+  const defaultId = statuses.find((s) => s.isDefault)?.id ?? statuses.find((s) => !s.isDone)?.id ?? null;
+  const firstDone = statuses.find((s) => s.isDone)?.id ?? null;
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return optimistic
+      .filter((t) => !q || t.title.toLowerCase().includes(q))
+      .filter((t) => who === "any" || (who === "me" ? t.assigneeIds.includes(meId) : who === "none" ? t.assigneeIds.length === 0 : t.assigneeIds.includes(Number(who))))
+      .filter((t) => priority === "any" || t.priority === priority)
+      .sort((a, b) => PRIORITY_META[a.priority].rank - PRIORITY_META[b.priority].rank || (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
+  }, [optimistic, query, who, priority, meId]);
+
+  const groups = statuses
+    .filter((s) => showDone || !s.isDone)
+    .map((s) => ({ status: s, items: filtered.filter((t) => t.statusId === s.id) }));
+  const orphans = filtered.filter((t) => !statuses.some((s) => s.id === t.statusId));
+
+  const open = (id: number) => {
+    const next = new URLSearchParams(params);
+    next.set("task", String(id));
+    router.push(`${pathname}?${next}`, { scroll: false });
+  };
+
+  const setStatus = (id: number, statusId: number) =>
+    start(async () => {
+      apply({ id, statusId });
+      await updateTaskAction(id, { statusId });
+    });
+
+  const toggle = (t: TaskListItem) =>
+    start(async () => {
+      apply({ id: t.id, statusId: doneIds.has(t.statusId ?? -1) ? defaultId : firstDone });
+      await toggleTaskDoneAction(t.id);
+    });
+
+  const filtersOn = query || who !== "any" || priority !== "any";
+  const total = optimistic.length;
+  const doneCount = optimistic.filter((t) => doneIds.has(t.statusId ?? -1)).length;
+
+  return (
+    <div>
+      {/* Toolbar */}
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <div className="relative min-w-56 flex-1">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tasks…" className="pl-9" aria-label="Search tasks" />
+        </div>
+        <div className="w-44">
+          <Select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Assignee filter">
+            <option value="any">Anyone</option>
+            <option value="me">Assigned to me</option>
+            <option value="none">Unassigned</option>
+            {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </Select>
+        </div>
+        <div className="w-40">
+          <Select value={priority} onChange={(e) => setPriority(e.target.value as typeof priority)} aria-label="Priority filter">
+            <option value="any">Any priority</option>
+            {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_META[p].label}</option>)}
+          </Select>
+        </div>
+        <Button variant="subtle" onClick={() => setShowDone((v) => !v)} aria-pressed={!showDone}>
+          {showDone ? "Hide done" : "Show done"}
+        </Button>
+        {filtersOn && (
+          <Button variant="ghost" onClick={() => { setQuery(""); setWho("any"); setPriority("any"); }}>
+            <X size={14} /> Clear
+          </Button>
+        )}
+        <Button onClick={() => setCreating(null)}>
+          <Plus size={16} /> New task
+        </Button>
+      </div>
+
+      {total > 0 && (
+        <div className="mb-5 flex items-center gap-3">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+            <motion.div
+              className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500"
+              initial={{ width: 0 }}
+              animate={{ width: `${(doneCount / total) * 100}%` }}
+              transition={{ type: "spring", stiffness: 120, damping: 20 }}
+            />
+          </div>
+          <span className="text-xs tabular-nums text-zinc-400">{doneCount}/{total} done</span>
+        </div>
+      )}
+
+      {total === 0 ? (
+        <Card className="flex flex-col items-center p-14 text-center">
+          <motion.div animate={{ y: [0, -6, 0] }} transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}>
+            <ListTodo className="mb-3 text-violet-300" size={30} />
+          </motion.div>
+          <p className="font-medium">No tasks yet</p>
+          <p className="mt-1 text-sm text-zinc-400">Create the first one to get this project moving.</p>
+          <Button className="mt-5" onClick={() => setCreating(null)}><Plus size={16} /> New task</Button>
+        </Card>
+      ) : (
+        <LayoutGroup>
+          <div className="space-y-4">
+            {groups.map(({ status, items }) => (
+              <Card key={status.id} className="overflow-hidden">
+                <div className="flex items-center gap-2.5 px-4 py-3">
+                  <button
+                    onClick={() => setCollapsed((c) => ({ ...c, [status.id]: !c[status.id] }))}
+                    className="flex flex-1 cursor-pointer items-center gap-2.5 text-left"
+                  >
+                    <motion.span animate={{ rotate: collapsed[status.id] ? 0 : 90 }} className="text-zinc-500"><ChevronRight size={15} /></motion.span>
+                    <StatusDot c={status.color} />
+                    <span className="text-sm font-semibold">{status.name}</span>
+                    <span className="rounded-full bg-white/[0.06] px-2 text-xs tabular-nums text-zinc-400">{items.length}</span>
+                  </button>
+                  <button onClick={() => setCreating(status.id)} className="cursor-pointer rounded-lg p-1 text-zinc-500 hover:bg-white/5 hover:text-white" title={`New task in ${status.name}`}>
+                    <Plus size={15} />
+                  </button>
+                </div>
+                <AnimatePresence initial={false}>
+                  {!collapsed[status.id] && (
+                    <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} className="overflow-hidden">
+                      <ul className="border-t border-white/[0.05]">
+                        <AnimatePresence initial={false} mode="popLayout">
+                          {items.map((t) => (
+                            <TaskRow
+                              key={t.id}
+                              task={t}
+                              status={status}
+                              statuses={statuses}
+                              members={members}
+                              done={status.isDone}
+                              onOpen={() => open(t.id)}
+                              onToggle={() => toggle(t)}
+                              onStatus={(sid) => setStatus(t.id, sid)}
+                            />
+                          ))}
+                        </AnimatePresence>
+                        {items.length === 0 && <li className="px-4 py-3 text-xs text-zinc-600">{filtersOn ? "No matching tasks" : "Nothing here"}</li>}
+                      </ul>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </Card>
+            ))}
+            {orphans.length > 0 && (
+              <Card className="p-4 text-sm text-zinc-400">{orphans.length} task(s) have no status. Open one to give it a status.</Card>
+            )}
+          </div>
+        </LayoutGroup>
+      )}
+
+      <NewTaskModal
+        open={creating !== false}
+        onClose={() => setCreating(false)}
+        projectId={projectId}
+        statuses={statuses}
+        members={members}
+        initialStatusId={creating || defaultId}
+        onCreated={(id) => open(id)}
+      />
+    </div>
+  );
+}
+
+function TaskRow({
+  task, status, statuses, members, done, onOpen, onToggle, onStatus,
+}: {
+  task: TaskListItem;
+  status: StatusLite;
+  statuses: StatusLite[];
+  members: MemberLite[];
+  done: boolean;
+  onOpen: () => void;
+  onToggle: () => void;
+  onStatus: (id: number) => void;
+}) {
+  return (
+    <motion.li
+      layout
+      layoutId={`task-${task.id}`}
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96 }}
+      transition={{ type: "spring", stiffness: 400, damping: 34 }}
+      onClick={onOpen}
+      className="group flex cursor-pointer items-center gap-3 border-b border-white/[0.04] px-4 py-2.5 last:border-b-0 hover:bg-white/[0.03]"
+    >
+      <DoneCheck done={done} onToggle={onToggle} statusColor={done ? status.color : undefined} />
+      <PriorityIcon p={task.priority} />
+      <span className={cn("min-w-0 flex-1 truncate text-sm transition-colors", done ? "text-zinc-500 line-through" : "text-zinc-100")}>{task.title}</span>
+      <span className="hidden items-center gap-3 text-xs text-zinc-500 sm:flex">
+        {task.commentCount > 0 && <span className="flex items-center gap-1"><MessageSquare size={12} /> {task.commentCount}</span>}
+        {task.attachmentCount > 0 && <span className="flex items-center gap-1"><Paperclip size={12} /> {task.attachmentCount}</span>}
+      </span>
+      <DueChip due={task.dueDate} done={done} />
+      <AvatarStack ids={task.assigneeIds} members={members} size={22} />
+      <select
+        value={task.statusId ?? ""}
+        onClick={(e) => e.stopPropagation()}
+        onChange={(e) => onStatus(Number(e.target.value))}
+        className="w-28 cursor-pointer appearance-none truncate rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs text-zinc-400 opacity-0 transition-opacity hover:border-white/10 focus:opacity-100 group-hover:opacity-100 [&>option]:bg-zinc-900"
+        aria-label="Change status"
+      >
+        {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      </select>
+    </motion.li>
+  );
+}

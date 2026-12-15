@@ -2,7 +2,9 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
-import { Building2, Mail, Palette, UserRound } from "lucide-react";
+import { Building2, ListChecks, Mail, Palette, UserRound } from "lucide-react";
+import type { Status } from "@/lib/db/schema";
+import { StatusesPanel } from "./statuses-panel";
 import type { ThemeWithSource } from "@/lib/themes/types";
 import { cn } from "@/components/ui";
 import { WorkspacePanel } from "./workspace-panel";
@@ -18,6 +20,8 @@ type Props = {
   themes: ThemeWithSource[];
   defaultThemeId: string;
   allowUserThemes: boolean;
+  statuses: Status[];
+  taskCounts: Record<number, number>;
 };
 
 export function SettingsView(props: Props) {
@@ -27,6 +31,7 @@ export function SettingsView(props: Props) {
     ...(props.isAdmin
       ? [
           { id: "workspace", label: "Workspace", icon: Building2 },
+          { id: "statuses", label: "Statuses", icon: ListChecks },
           { id: "email", label: "Email", icon: Mail },
         ]
       : []),
@@ -77,6 +82,7 @@ export function SettingsView(props: Props) {
           )}
           {tab === "account" && <AccountPanel me={props.me} />}
           {tab === "workspace" && <WorkspacePanel appName={props.appName} />}
+          {tab === "statuses" && <StatusesPanel statuses={props.statuses} taskCounts={props.taskCounts} />}
           {tab === "email" && <EmailPanel />}
         </motion.div>
       </AnimatePresence>
