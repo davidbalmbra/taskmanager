@@ -11,7 +11,8 @@ import { gradient, color } from "@/lib/colors";
 import { ProjectIcon } from "@/lib/icons";
 import { listMyTasks, listStatuses } from "@/lib/tasks";
 import { MyTasks } from "@/components/tasks/my-tasks";
-import { buildReport, recentActivity } from "@/lib/reports";
+import { buildReport, completionHeatmap, recentActivity } from "@/lib/reports";
+import { CompletionHeatmap } from "@/components/heatmap";
 import { LineChart, Legend, Ring } from "@/components/charts";
 import { SERIES } from "@/lib/chart-colors";
 import { ActivityFeed } from "@/components/activity-feed";
@@ -44,7 +45,8 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
   const myTasks = listMyTasks(user);
   const trend = buildReport(user, 14, null);
   const doneById = Object.fromEntries(trend.projectStats.map((p) => [p.id, p]));
-  const activity = recentActivity(user, 8);
+  const activity = recentActivity(user, 20);
+  const heat = completionHeatmap(user, 26);
   const projectIcons: Record<string, React.ReactNode> = Object.fromEntries(projects.map((p) => [p.id, <ProjectIcon key={p.id} name={p.icon} size={10} />]));
   for (const t of myTasks) if (t.personal) projectIcons[t.projectId] = <UserRound size={10} />;
 
@@ -83,35 +85,7 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
         ))}
       </Stagger>
 
-      <FadeIn delay={0.15} className="mt-4 grid items-start gap-4 lg:grid-cols-5">
-        <Card className="p-5 lg:col-span-3">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-semibold">Last 14 days</h2>
-              <p className="text-xs text-zinc-500">
-                {trend.kpis.completed} completed · {trend.kpis.created} created ·{" "}
-                <Link href="/reports" className="text-violet-300 hover:underline">See reports</Link>
-              </p>
-            </div>
-            <Legend items={[{ label: "Created", color: SERIES.created }, { label: "Completed", color: SERIES.completed }]} />
-          </div>
-          <LineChart
-            label="Tasks created and completed per day over the last 14 days"
-            height={180}
-            dates={trend.series.map((p) => p.date)}
-            lines={[
-              { key: "created", label: "created", color: SERIES.created, values: trend.series.map((p) => p.created) },
-              { key: "completed", label: "completed", color: SERIES.completed, values: trend.series.map((p) => p.completed) },
-            ]}
-          />
-        </Card>
-        <Card className="p-5 lg:col-span-2">
-          <h2 className="mb-2 font-semibold">Recent activity</h2>
-          <ActivityFeed items={activity} />
-        </Card>
-      </FadeIn>
-
-      <FadeIn delay={0.2} className="mt-10">
+      <FadeIn delay={0.15} className="mt-10">
         <div className="mb-4 flex items-baseline gap-2">
           <h2 className="text-lg font-semibold">My tasks</h2>
           {myTasks.length > 0 && <span className="text-sm text-zinc-500">{myTasks.length} open · by due date, then priority</span>}
@@ -119,7 +93,7 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
         <MyTasks tasks={myTasks} statuses={listStatuses()} projectIcons={projectIcons} />
       </FadeIn>
 
-      <FadeIn delay={0.3} className="mt-10">
+      <FadeIn delay={0.25} className="mt-10">
         <h2 className="mb-4 text-lg font-semibold">Your projects</h2>
         {projects.length === 0 ? (
           <Card className="flex flex-col items-center p-12 text-center">
@@ -138,7 +112,7 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
         ) : (
           <Stagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" gap={0.05}>
             {projects.slice(0, 6).map((p) => {
-                            return (
+              return (
                 <StaggerItem key={p.id}>
                   <Link href={`/projects/${p.id}`}>
                     <TiltCard>
@@ -161,6 +135,54 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
             })}
           </Stagger>
         )}
+      </FadeIn>
+
+      <FadeIn delay={0.35} className="mt-10">
+        <div className="mb-4 flex items-baseline gap-2">
+          <h2 className="text-lg font-semibold">Activity</h2>
+          <span className="text-sm text-zinc-500">across your team projects</span>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-5">
+          <div className="space-y-4 lg:col-span-3">
+            <Card className="p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-semibold">Last 14 days</h3>
+                  <p className="text-xs text-zinc-500">
+                    {trend.kpis.completed} completed · {trend.kpis.created} created ·{" "}
+                    <Link href="/reports" className="text-violet-300 hover:underline">See reports</Link>
+                  </p>
+                </div>
+                <Legend items={[{ label: "Created", color: SERIES.created }, { label: "Completed", color: SERIES.completed }]} />
+              </div>
+              <LineChart
+                label="Tasks created and completed per day over the last 14 days"
+                height={180}
+                dates={trend.series.map((p) => p.date)}
+                lines={[
+                  { key: "created", label: "created", color: SERIES.created, values: trend.series.map((p) => p.created) },
+                  { key: "completed", label: "completed", color: SERIES.completed, values: trend.series.map((p) => p.completed) },
+                ]}
+              />
+            </Card>
+            <Card className="p-5">
+              <div className="mb-4">
+                <h3 className="font-semibold">Completed tasks</h3>
+                <p className="text-xs text-zinc-500">{heat.total} in the last 6 months · brighter means more done that day</p>
+              </div>
+              <CompletionHeatmap days={heat.days} max={heat.max} />
+            </Card>
+          </div>
+          <Card className="flex flex-col p-5 lg:col-span-2">
+            <h3 className="mb-2 font-semibold">Recent activity</h3>
+            {/* On wide screens the list fills the height of the two charts beside it and scrolls inside. */}
+            <div className="lg:relative lg:min-h-0 lg:flex-1">
+              <div className="lg:absolute lg:inset-0 lg:-mr-2 lg:overflow-y-auto lg:pr-2">
+                <ActivityFeed items={activity} />
+              </div>
+            </div>
+          </Card>
+        </div>
       </FadeIn>
     </div>
   );

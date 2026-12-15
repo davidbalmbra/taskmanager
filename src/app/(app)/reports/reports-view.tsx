@@ -11,15 +11,20 @@ import { PRIORITY_META } from "@/lib/task-meta";
 import { color } from "@/lib/colors";
 import { AnimatedNumber, Stagger, StaggerItem } from "@/components/motion";
 import { BarRow, Donut, Legend, LineChart, Ring, SERIES } from "@/components/charts";
-import { Avatar, Card, Select, cn } from "@/components/ui";
+import { Avatar, Card, cn } from "@/components/ui";
+import { SelectMenu } from "@/components/popover";
+import { saveReportFiltersAction } from "@/app/actions/prefs";
+import { Layers } from "lucide-react";
 import { DynamicProjectIcon } from "@/components/dynamic-project-icon";
 import { Spinner } from "@/components/motion";
 
 export function ReportsView({ data }: { data: ReportData }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const go = (days: number, project: string | null) =>
+  const go = (days: number, project: string | null) => {
+    void saveReportFiltersAction({ days, project });
     start(() => router.push(`/reports?days=${days}${project ? `&project=${project}` : ""}`, { scroll: false }));
+  };
 
   const k = data.kpis;
   const dates = data.series.map((p) => p.date);
@@ -51,11 +56,22 @@ export function ReportsView({ data }: { data: ReportData }) {
             </button>
           ))}
         </div>
-        <div className="w-52">
-          <Select value={data.projectId ?? ""} onChange={(e) => go(data.days, e.target.value || null)} aria-label="Project">
-            <option value="">All projects</option>
-            {data.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </Select>
+        <div className="w-56">
+          <SelectMenu
+            label="Project"
+            value={data.projectId ?? ""}
+            onChange={(v) => go(data.days, v || null)}
+            width={240}
+            className="py-2"
+            options={[
+              { value: "", label: "All projects", icon: <Layers size={14} className="text-zinc-400" /> },
+              ...data.projects.map((p) => ({
+                value: p.id,
+                label: p.name,
+                icon: <span style={{ color: color(p.color).hex }}><DynamicProjectIcon name={p.icon} size={14} /></span>,
+              })),
+            ]}
+          />
         </div>
         {pending && <Spinner />}
         <a

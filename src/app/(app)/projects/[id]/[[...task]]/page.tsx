@@ -13,6 +13,7 @@ import { ProjectAdminBar } from "../project-admin-bar";
 import { MembersButton } from "../members-modal";
 import { getTaskDetail, listProjectTasks, listStatuses } from "@/lib/tasks";
 import { TaskBoard } from "@/components/tasks/task-board";
+import { boardFilters } from "@/lib/prefs";
 import { TaskDrawer } from "@/components/tasks/task-drawer";
 
 export default async function ProjectPage(props: PageProps<"/projects/[id]/[[...task]]">) {
@@ -65,7 +66,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]/[[...
       </div>
 
       <FadeIn delay={0.1}>
-        <TaskBoard projectId={id} tasks={tasks} statuses={statuses} members={members} meId={user.id} />
+        <TaskBoard key={id} initialFilters={boardFilters(user.id, id)} projectId={id} tasks={tasks} statuses={statuses} members={members} meId={user.id} />
       </FadeIn>
       <TaskDrawer detail={detail && detail.projectId === id ? detail : null} statuses={statuses} members={members} meId={user.id} />
     </div>

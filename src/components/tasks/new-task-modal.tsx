@@ -6,9 +6,10 @@ import { Plus } from "lucide-react";
 import { createTaskAction } from "@/app/actions/tasks";
 import { PRIORITIES, PRIORITY_META, type Priority } from "@/lib/task-meta";
 import { Modal } from "@/components/modal";
-import { Button, Input, Label, Select, Textarea, cn } from "@/components/ui";
+import { Button, Input, Label, Textarea, cn } from "@/components/ui";
+import { SelectMenu } from "@/components/popover";
 import { FormError, Spinner } from "@/components/motion";
-import { PriorityIcon, type MemberLite, type StatusLite } from "./bits";
+import { PriorityIcon, StatusDot, type MemberLite, type StatusLite } from "./bits";
 import { AssigneeMenu } from "./assignee-menu";
 import { FileDrop } from "./file-drop";
 
@@ -34,6 +35,7 @@ export function NewTaskModal(props: Props) {
 
 function NewTaskForm({ onClose, projectId, statuses, members, personal, initialStatusId, onCreated }: Props) {
   const [priority, setPriority] = useState<Priority>("medium");
+  const [statusId, setStatusId] = useState<number>(initialStatusId ?? statuses[0]?.id ?? -1);
   const [assignees, setAssignees] = useState<number[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -67,10 +69,14 @@ function NewTaskForm({ onClose, projectId, statuses, members, personal, initialS
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <Label htmlFor="nt-status">Status</Label>
-          <Select id="nt-status" name="statusId" defaultValue={initialStatusId ?? undefined}>
-            {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </Select>
+          <Label>Status</Label>
+          <input type="hidden" name="statusId" value={statusId} />
+          <SelectMenu
+            label="Status"
+            value={statusId}
+            onChange={setStatusId}
+            options={statuses.map((s) => ({ value: s.id, label: s.name, icon: <StatusDot c={s.color} /> }))}
+          />
         </div>
         <div>
           <Label htmlFor="nt-due">Due date</Label>

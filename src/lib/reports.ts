@@ -292,3 +292,29 @@ export function recentActivity(user: SessionUser, limit = 12): ActivityItem[] {
       };
     });
 }
+
+export type HeatDay = { date: string; count: number };
+
+/**
+ * Tasks completed per day for the last `weeks` weeks, in the workspace time zone, across the
+ * user's visible team projects. Starts on a Monday so each column is one week.
+ */
+export function completionHeatmap(user: SessionUser, weeks = 26): { days: HeatDay[]; total: number; max: number } {
+  const tz = timeZone();
+  const today = localNow(tz).date;
+  const [y, m, d] = today.split("-").map(Number);
+  const weekday = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; // Monday = 0
+  const from = addDays(today, -(weeks - 1) * 7 - weekday);
+  const doneIds = new Set(listStatuses().filter((s) => s.isDone).map((s) => s.id));
+  const { rows } = loadTasks(user, null);
+  const counts = new Map<string, number>();
+  for (const t of rows) {
+    if (t.statusId === null || !doneIds.has(t.statusId) || !t.completedAt) continue;
+    const day = dayOf(t.completedAt, tz);
+    if (day >= from && day <= today) counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+  const days: HeatDay[] = [];
+  for (let date = from; date <= today; date = addDays(date, 1)) days.push({ date, count: counts.get(date) ?? 0 });
+  const values = days.map((x) => x.count);
+  return { days, total: values.reduce((a, b) => a + b, 0), max: Math.max(0, ...values) };
+}

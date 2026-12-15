@@ -8,7 +8,11 @@ import { ChevronRight, ListTodo, MessageSquare, Paperclip, Plus, Search, X } fro
 import type { TaskListItem } from "@/lib/tasks";
 import { PRIORITIES, PRIORITY_META, type Priority } from "@/lib/task-meta";
 import { createTaskAction, toggleTaskDoneAction, updateTaskAction } from "@/app/actions/tasks";
-import { Button, Card, Input, Select, cn } from "@/components/ui";
+import { Button, Card, Input, cn } from "@/components/ui";
+import { SelectMenu } from "@/components/popover";
+import { saveBoardFiltersAction } from "@/app/actions/prefs";
+import { DEFAULT_BOARD_FILTERS, type BoardFilters } from "@/lib/prefs-shared";
+import { FilterMenu } from "./filter-menu";
 import { Spinner } from "@/components/motion";
 import { DoneCheck, DueChip, PriorityIcon, StatusDot, StatusPill, type MemberLite, type StatusLite } from "./bits";
 import { NewTaskModal } from "./new-task-modal";
@@ -24,10 +28,12 @@ type Props = {
   basePath?: string;
   /** A personal list: no assignees anywhere. */
   personal?: boolean;
+  /** This user's saved filters for this list. */
+  initialFilters?: BoardFilters | null;
 };
 type Patch = { id: string } & Partial<Pick<TaskListItem, "statusId" | "priority" | "assigneeIds">>;
 
-export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath = `/projects/${projectId}`, personal = false }: Props) {
+export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath = `/projects/${projectId}`, personal = false, initialFilters }: Props) {
   const router = useRouter();
   const [, start] = useTransition();
   const [optimistic, apply] = useOptimistic(tasks, (list, p: Patch) => list.map((t) => (t.id === p.id ? { ...t, ...p } : t)));
@@ -44,9 +50,13 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
   }, [meId]);
 
   const [query, setQuery] = useState("");
-  const [who, setWho] = useState("any");
-  const [priority, setPriority] = useState<"any" | Priority>("any");
-  const [showDone, setShowDone] = useState(true);
+  const [filters, setFilters] = useState<BoardFilters>(initialFilters ?? DEFAULT_BOARD_FILTERS);
+  const { who, priority, showDone } = filters;
+  // Remember the filters for this user and list, so they come back next visit.
+  const changeFilters = (f: BoardFilters) => {
+    setFilters(f);
+    void saveBoardFiltersAction(personal ? "personal" : projectId, f);
+  };
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
   const [creating, setCreating] = useState<number | null | false>(false);
 
@@ -106,26 +116,10 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tasks…" className="pl-9" aria-label="Search tasks" />
         </div>
-        {!personal && <div className="w-44">
-          <Select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Assignee filter">
-            <option value="any">Anyone</option>
-            <option value="me">Assigned to me</option>
-            <option value="none">Unassigned</option>
-            {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </Select>
-        </div>}
-        <div className="w-40">
-          <Select value={priority} onChange={(e) => setPriority(e.target.value as typeof priority)} aria-label="Priority filter">
-            <option value="any">Any priority</option>
-            {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_META[p].label}</option>)}
-          </Select>
-        </div>
-        <Button variant="subtle" onClick={() => setShowDone((v) => !v)} aria-pressed={!showDone}>
-          {showDone ? "Hide done" : "Show done"}
-        </Button>
-        {filtersOn && (
-          <Button variant="ghost" onClick={() => { setQuery(""); setWho("any"); setPriority("any"); }}>
-            <X size={14} /> Clear
+        <FilterMenu value={filters} onChange={changeFilters} members={members} personal={personal} />
+        {query && (
+          <Button variant="ghost" onClick={() => setQuery("")} aria-label="Clear search">
+            <X size={14} />
           </Button>
         )}
         <Button onClick={() => setCreating(null)}>
@@ -265,17 +259,18 @@ function TaskRow({
         />
       )}
       <DoneCheck done={done} onToggle={onToggle} statusColor={done ? status.color : undefined} />
-      <span className="relative flex shrink-0 rounded-md p-0.5 transition-colors hover:bg-white/[0.08]" onClick={(e) => e.stopPropagation()}>
-        <PriorityIcon p={task.priority} />
-        <select
-          value={task.priority}
-          onChange={(e) => onPriority(e.target.value as Priority)}
-          className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0 [&>option]:bg-zinc-900 [&>option]:text-zinc-100"
-          aria-label="Change priority"
+      <span className="flex shrink-0" onClick={(e) => e.stopPropagation()}>
+        <SelectMenu
+          label="Change priority"
           title={`${PRIORITY_META[task.priority].label} priority`}
+          value={task.priority}
+          onChange={onPriority}
+          width={180}
+          className="rounded-md p-0.5 transition-colors hover:bg-white/[0.08]"
+          options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label, icon: <PriorityIcon p={p} /> }))}
         >
-          {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_META[p].label}</option>)}
-        </select>
+          <PriorityIcon p={task.priority} />
+        </SelectMenu>
       </span>
       <span className={cn("min-w-0 flex-1 truncate text-sm transition-colors max-sm:basis-[calc(100%-4.5rem)]", done ? "text-zinc-500 line-through" : "text-zinc-100")}>{task.title}</span>
       <span className="flex items-center gap-3 max-sm:w-full max-sm:justify-end">
@@ -285,16 +280,17 @@ function TaskRow({
       </span>
       <DueChip due={task.dueDate} done={done} />
       {onAssignees && <span className="shrink-0" onClick={(e) => e.stopPropagation()}><AssigneeMenu variant="compact" members={members} value={task.assigneeIds} onChange={onAssignees} /></span>}
-      <span className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
-        <StatusPill status={status} className="w-24 justify-start sm:w-28 transition-[filter] hover:brightness-125" />
-        <select
-          value={task.statusId ?? ""}
-          onChange={(e) => onStatus(Number(e.target.value))}
-          className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0 [&>option]:bg-zinc-900 [&>option]:text-zinc-100"
-          aria-label="Change status"
+      <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
+        <SelectMenu
+          label="Change status"
+          value={task.statusId ?? -1}
+          onChange={onStatus}
+          width={200}
+          align="end"
+          options={statuses.map((s) => ({ value: s.id, label: s.name, icon: <StatusDot c={s.color} /> }))}
         >
-          {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
+          <StatusPill status={status} className="w-24 justify-start sm:w-28 transition-[filter] hover:brightness-125" />
+        </SelectMenu>
       </span>
       </span>
     </motion.li>

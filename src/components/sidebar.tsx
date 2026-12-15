@@ -140,7 +140,7 @@ function SidebarBody({ user, appName, projects, pillId }: SidebarProps & { pillI
           <p className="mb-2 px-3 text-[11px] font-medium uppercase tracking-wider text-zinc-600">Projects</p>
           <div className="space-y-0.5">
             {projects.map((p, i) => {
-                            const active = pathname === `/projects/${p.id}` || pathname.startsWith(`/projects/${p.id}/`);
+              const active = pathname === `/projects/${p.id}` || pathname.startsWith(`/projects/${p.id}/`);
               return (
                 <motion.div key={p.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.05 * i }}>
                   <Link href={`/projects/${p.id}`} className="group relative flex items-center gap-3 rounded-xl px-3 py-1.5 text-sm">
@@ -155,7 +155,10 @@ function SidebarBody({ user, appName, projects, pillId }: SidebarProps & { pillI
                         initial={{ scale: 1.35 }}
                         animate={{ scale: 1 }}
                         transition={{ type: "spring", stiffness: 500, damping: 18 }}
-                        className={cn("relative rounded-full px-1.5 text-[11px] tabular-nums", active ? "bg-white/10 text-zinc-200" : "text-zinc-500")}
+                        className={cn(
+                          "relative flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-medium leading-none tabular-nums transition-colors",
+                          active ? "bg-white/[0.12] text-zinc-100" : "bg-white/[0.06] text-zinc-400 group-hover:text-zinc-200",
+                        )}
                         title={`${p.open} open task${p.open === 1 ? "" : "s"}`}
                       >
                         {p.open}

@@ -13,9 +13,10 @@ import {
   addCommentAction, deleteAttachmentAction, deleteCommentAction, deleteTaskAction,
   editCommentAction, toggleTaskDoneAction, updateTaskAction, uploadAttachmentsAction,
 } from "@/app/actions/tasks";
-import { Avatar, Button, Input, Label, Select, Textarea, cn } from "@/components/ui";
+import { Avatar, Button, Input, Label, Textarea, cn } from "@/components/ui";
 import { FormError, Spinner } from "@/components/motion";
 import { DoneCheck, PriorityIcon, StatusDot, type MemberLite, type StatusLite } from "./bits";
+import { SelectMenu } from "@/components/popover";
 import { AssigneeMenu } from "./assignee-menu";
 import { FileDrop } from "./file-drop";
 
@@ -122,23 +123,25 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
           variants={{ hidden: {}, show: { transition: { staggerChildren: 0.04, delayChildren: 0.1 } } }}
         >
           <Prop label="Status">
-            <div className="flex items-center gap-2">
-              {status && <StatusDot c={status.color} />}
-              <div className="w-40">
-                <Select value={detail.statusId ?? ""} onChange={(e) => save({ statusId: Number(e.target.value) })} className="py-1.5 text-xs" aria-label="Status">
-                  {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </Select>
-              </div>
+            <div className="w-44">
+              <SelectMenu
+                label="Status"
+                value={detail.statusId ?? -1}
+                onChange={(statusId) => save({ statusId })}
+                className="py-1.5 text-xs"
+                options={statuses.map((s) => ({ value: s.id, label: s.name, icon: <StatusDot c={s.color} /> }))}
+              />
             </div>
           </Prop>
           <Prop label="Priority">
-            <div className="flex items-center gap-2">
-              <PriorityIcon p={detail.priority} />
-              <div className="w-32">
-                <Select value={detail.priority} onChange={(e) => save({ priority: e.target.value as Priority })} className="py-1.5 text-xs" aria-label="Priority">
-                  {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_META[p].label}</option>)}
-                </Select>
-              </div>
+            <div className="w-44">
+              <SelectMenu
+                label="Priority"
+                value={detail.priority}
+                onChange={(priority) => save({ priority })}
+                className="py-1.5 text-xs"
+                options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label, icon: <PriorityIcon p={p} /> }))}
+              />
             </div>
           </Prop>
           <Prop label="Due date">

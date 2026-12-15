@@ -9,7 +9,8 @@ import type { MyTask } from "@/lib/tasks";
 import { toggleTaskDoneAction, updateTaskAction } from "@/app/actions/tasks";
 import { Card, cn } from "@/components/ui";
 import { gradient } from "@/lib/colors";
-import { DoneCheck, DueChip, PriorityIcon, StatusPill, type StatusLite } from "./bits";
+import { DoneCheck, DueChip, PriorityIcon, StatusDot, StatusPill, type StatusLite } from "./bits";
+import { SelectMenu } from "@/components/popover";
 
 const COLLAPSED = 8;
 
@@ -106,20 +107,20 @@ export function MyTasks({ tasks, statuses, projectIcons }: { tasks: MyTask[]; st
                       <span className="truncate">{t.projectName}</span>
                     </Link>
                     <DueChip due={t.dueDate} done={false} />
-                    <span className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
-                      <StatusPill status={status} className="w-28 justify-start transition-[filter] hover:brightness-125" />
-                      <select
-                        value={t.statusId ?? ""}
-                        onChange={(e) => {
-                          const statusId = Number(e.target.value);
+                    <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <SelectMenu
+                        label="Change status"
+                        value={t.statusId ?? -1}
+                        width={200}
+                        align="end"
+                        onChange={(statusId) => {
                           const done = byId.get(statusId)?.isDone;
                           act(done ? { type: "remove", id: t.id } : { type: "status", id: t.id, statusId }, () => updateTaskAction(t.id, { statusId }));
                         }}
-                        className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0 [&>option]:bg-zinc-900 [&>option]:text-zinc-100"
-                        aria-label="Change status"
+                        options={statuses.map((s) => ({ value: s.id, label: s.name, icon: <StatusDot c={s.color} /> }))}
                       >
-                        {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                      </select>
+                        <StatusPill status={status} className="w-28 justify-start transition-[filter] hover:brightness-125" />
+                      </SelectMenu>
                     </span>
                   </div>
                 </motion.li>

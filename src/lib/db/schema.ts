@@ -29,6 +29,8 @@ export const users = sqliteTable("users", {
   theme: text("theme"),
   /** JSON of NotifyPrefs (src/lib/email/prefs.ts); null means all on. */
   notifyPrefs: text("notify_prefs"),
+  /** JSON of per-user UI preferences, such as saved task filters (src/lib/prefs.ts). */
+  prefs: text("prefs"),
   createdAt: createdAt(),
   lastLoginAt: integer("last_login_at", { mode: "timestamp" }),
 });
