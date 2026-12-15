@@ -1,0 +1,14 @@
+services:
+  taskmanager:
+    build: .
+    image: taskmanager:latest
+    container_name: taskmanager
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      # Database and uploaded files live here. Back up this volume.
+      - taskmanager-data:/data
+
+volumes:
+  taskmanager-data:
