@@ -5,7 +5,7 @@ services:
     container_name: taskmanager
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "26548:26548"
     volumes:
       # Database and uploaded files live here. Back up this volume.
       - taskmanager-data:/data

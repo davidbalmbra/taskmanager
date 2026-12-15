@@ -8,7 +8,7 @@ A self-hosted task manager for small teams, built on Next.js and SQLite.
 docker compose up -d --build
 ```
 
-Then open http://your-server:3000. The first visit shows a setup wizard where you
+Then open http://your-server:26548. The first visit shows a setup wizard where you
 name the workspace and create the admin account. After that, everyone lands on the
 sign-in page.
 
@@ -18,8 +18,13 @@ and you've backed up everything.
 
 ### Behind a reverse proxy
 
-Point your subdomain at port 3000. Pass `X-Forwarded-Proto` so sign-in cookies are
+Point your subdomain at port 26548. Pass `X-Forwarded-Proto` so sign-in cookies are
 marked secure over HTTPS (Nginx Proxy Manager, Caddy and Traefik do this by default).
+
+### Changing the port
+
+The app listens on 26548. To publish it on a different host port, change the left side of
+`ports` in `docker-compose.yml`, for example `"8080:26548"`.
 
 ### Updating
 
@@ -37,7 +42,7 @@ npm install
 npm run dev
 ```
 
-Data is written to `./data`. After changing `src/lib/db/schema.ts`, run
+Open http://localhost:26548. Data is written to `./data`. After changing `src/lib/db/schema.ts`, run
 `npx drizzle-kit generate` to create a migration.
 
 ## Stack
