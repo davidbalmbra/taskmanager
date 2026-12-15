@@ -38,7 +38,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
         <div className="absolute inset-0 opacity-25" style={{ background: gradient(project.color) }} />
         <div className="absolute inset-0 bg-gradient-to-r from-zinc-950/90 via-zinc-950/70 to-transparent" />
         <div className="relative flex flex-wrap items-center gap-5">
-          <FadeIn y={0} className="flex h-16 w-16 items-center justify-center rounded-2xl text-white shadow-2xl" style={{ background: gradient(project.color) }}>
+          <FadeIn y={0} className="flex h-16 w-16 items-center justify-center rounded-2xl text-on-accent shadow-2xl" style={{ background: gradient(project.color) }}>
             <ProjectIcon name={project.icon} size={30} />
           </FadeIn>
           <div className="min-w-0 flex-1">

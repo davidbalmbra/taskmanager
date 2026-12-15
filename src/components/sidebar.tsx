@@ -3,14 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
-import { CheckSquare, FolderKanban, LayoutDashboard, LogOut, Users } from "lucide-react";
+import { CheckSquare, FolderKanban, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { Avatar, cn } from "./ui";
-import { ProjectIcon } from "@/lib/icons";
 import { color } from "@/lib/colors";
 import type { SessionUser } from "@/lib/auth";
 
-type NavProject = { id: number; name: string; color: string; icon: string };
+type NavProject = { id: number; name: string; color: string; icon: React.ReactNode };
 
 export function Sidebar({ user, appName, projects }: { user: SessionUser; appName: string; projects: NavProject[] }) {
   const pathname = usePathname();
@@ -18,6 +17,7 @@ export function Sidebar({ user, appName, projects }: { user: SessionUser; appNam
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/projects", label: "Projects", icon: FolderKanban },
     ...(user.role === "admin" ? [{ href: "/admin/users", label: "Users", icon: Users }] : []),
+    { href: "/settings", label: "Settings", icon: Settings },
   ];
 
   return (
@@ -27,7 +27,7 @@ export function Sidebar({ user, appName, projects }: { user: SessionUser; appNam
           className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 shadow-lg shadow-violet-500/30"
           whileHover={{ rotate: 12, scale: 1.08 }}
         >
-          <CheckSquare size={18} className="text-white" />
+          <CheckSquare size={18} className="text-on-accent" />
         </motion.span>
         <span className="truncate font-semibold tracking-tight">{appName}</span>
       </Link>
@@ -63,7 +63,7 @@ export function Sidebar({ user, appName, projects }: { user: SessionUser; appNam
                     {active && (
                       <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-xl border border-white/10 bg-white/[0.07]" transition={{ type: "spring", stiffness: 400, damping: 32 }} />
                     )}
-                    <ProjectIcon name={p.icon} size={15} className="relative transition-transform group-hover:scale-125" style={{ color: color(p.color).hex }} />
+                    <span className="relative flex transition-transform group-hover:scale-125" style={{ color: color(p.color).hex }}>{p.icon}</span>
                     <span className={cn("relative truncate", active ? "text-white" : "text-zinc-400 group-hover:text-zinc-200")}>{p.name}</span>
                   </Link>
                 </motion.div>

@@ -1,28 +1,16 @@
-import {
-  BookOpen, Briefcase, Building2, Camera, Code2, Coffee, Flag, Folder,
-  Gamepad2, Globe, Heart, Home, Lightbulb, Leaf, Megaphone, Music, Palette,
-  Rocket, ShoppingCart, Star, Target, Users, Wrench, Zap,
-  type LucideIcon,
-} from "lucide-react";
+import "server-only";
+import { Folder, icons, type LucideProps } from "lucide-react";
+import { DynamicIcon, type IconName } from "lucide-react/dynamic";
+import { normalizeIconName } from "./icon-names";
 
-/** Icons a project can use. Keys are stored in the database. */
-export const PROJECT_ICONS: Record<string, LucideIcon> = {
-  folder: Folder, rocket: Rocket, briefcase: Briefcase, code: Code2,
-  palette: Palette, megaphone: Megaphone, cart: ShoppingCart, heart: Heart,
-  star: Star, zap: Zap, globe: Globe, camera: Camera, music: Music,
-  book: BookOpen, wrench: Wrench, home: Home, users: Users, target: Target,
-  flag: Flag, lightbulb: Lightbulb, leaf: Leaf, coffee: Coffee,
-  gamepad: Gamepad2, building: Building2,
-};
+const toPascal = (name: string) =>
+  name.split("-").map((p) => (p ? p[0].toUpperCase() + p.slice(1) : "")).join("");
 
-export const PROJECT_ICON_NAMES = Object.keys(PROJECT_ICONS);
-
-export function projectIcon(name: string): LucideIcon {
-  return PROJECT_ICONS[name] ?? Folder;
-}
-
-/** Renders a project's icon by its stored name. */
-export function ProjectIcon({ name, ...props }: { name: string; size?: number; className?: string; style?: React.CSSProperties }) {
-  const Icon = PROJECT_ICONS[name] ?? Folder;
-  return <Icon {...props} />;
+/** Renders a project's icon by its stored (kebab-case) Lucide name. Server-side only. */
+export function ProjectIcon({ name, ...props }: { name: string } & LucideProps) {
+  const n = normalizeIconName(name);
+  const Icon = icons[toPascal(n) as keyof typeof icons];
+  if (Icon) return <Icon {...props} />;
+  // A few names are aliases that only the dynamic loader knows about.
+  return <DynamicIcon name={n as IconName} fallback={() => <Folder {...props} />} {...props} />;
 }

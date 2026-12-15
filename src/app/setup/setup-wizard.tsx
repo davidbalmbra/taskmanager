@@ -45,9 +45,9 @@ export function SetupWizard() {
             <motion.div
               className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold"
               animate={{
-                background: i <= step ? "linear-gradient(135deg,#8b5cf6,#d946ef)" : "rgba(255,255,255,0.06)",
+                background: i <= step ? "linear-gradient(135deg,var(--color-violet-500),var(--color-fuchsia-500))" : "color-mix(in oklab, var(--color-white) 6%, transparent)",
                 scale: i === step ? 1.15 : 1,
-                color: i <= step ? "#fff" : "#71717a",
+                color: i <= step ? "var(--color-on-accent)" : "var(--color-zinc-500)",
               }}
               transition={spring}
             >
@@ -98,7 +98,7 @@ export function SetupWizard() {
                       animate={{ rotate: [0, -6, 6, 0], y: [0, -6, 0] }}
                       transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
                     >
-                      <Sparkles className="text-white" size={36} />
+                      <Sparkles className="text-on-accent" size={36} />
                     </motion.div>
                     <h1 className="text-3xl font-semibold tracking-tight">
                       Welcome to <span className="text-shimmer">Taskmanager</span>
@@ -155,7 +155,7 @@ export function SetupWizard() {
                   animate={{ scale: 1, rotate: 0 }}
                   transition={{ ...spring, delay: 0.1 }}
                 >
-                  <Check className="text-white" size={40} strokeWidth={3} />
+                  <Check className="text-on-accent" size={40} strokeWidth={3} />
                 </motion.div>
                 <h2 className="text-2xl font-semibold">All set</h2>
                 <p className="mt-2 text-zinc-400">Create your workspace and jump straight into the dashboard.</p>

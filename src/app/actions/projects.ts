@@ -7,14 +7,14 @@ import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { COLOR_NAMES } from "@/lib/colors";
-import { PROJECT_ICON_NAMES } from "@/lib/icons";
 import type { FormState } from "./auth";
 
 const projectSchema = z.object({
   name: z.string().trim().min(1, "Give the project a name").max(80),
   description: z.string().trim().max(2000).default(""),
   color: z.enum(COLOR_NAMES as [string, ...string[]]),
-  icon: z.enum(PROJECT_ICON_NAMES as [string, ...string[]]),
+  // Any Lucide icon name; unknown names fall back to a folder when shown.
+  icon: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Pick an icon").max(64),
 });
 
 export async function createProjectAction(_: FormState, form: FormData): Promise<FormState> {

@@ -7,12 +7,19 @@ export interface Settings {
   "app.name": string;
   "app.secret": string;
   "app.setupCompletedAt": string | null;
+  "appearance.defaultTheme": string;
+  "appearance.allowUserThemes": boolean;
+  /** Theme JSON installed by admins (validated against themeSchema on read). */
+  "themes.installed": unknown[];
 }
 
 const DEFAULTS: Settings = {
   "app.name": "Taskmanager",
   "app.secret": "",
   "app.setupCompletedAt": null,
+  "appearance.defaultTheme": "midnight-aurora",
+  "appearance.allowUserThemes": true,
+  "themes.installed": [],
 };
 
 export function getSetting<K extends keyof Settings>(key: K): Settings[K] {

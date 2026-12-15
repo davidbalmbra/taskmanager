@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { useFormAction } from "./use-form-action";
 import { createProjectAction, updateProjectAction } from "@/app/actions/projects";
 import { COLOR_NAMES, COLORS, gradient } from "@/lib/colors";
-import { PROJECT_ICONS, ProjectIcon } from "@/lib/icons";
+import { IconPicker, ProjectIconPreview } from "./icon-picker";
+import { normalizeIconName } from "@/lib/icon-names";
 import { Button, Input, Label, Textarea, cn } from "./ui";
 import { FormError, Spinner } from "./motion";
 
@@ -14,7 +15,7 @@ type ProjectValues = { id?: number; name: string; description: string; color: st
 export function ProjectForm({ project, onDone }: { project?: ProjectValues; onDone?: () => void }) {
   const [state, onSubmit, pending] = useFormAction(project ? updateProjectAction : createProjectAction);
   const [colorName, setColor] = useState(project?.color ?? "violet");
-  const [icon, setIcon] = useState(project?.icon ?? "folder");
+  const [icon, setIcon] = useState(normalizeIconName(project?.icon ?? "folder"));
   const [name, setName] = useState(project?.name ?? "");
 
   useEffect(() => {
@@ -33,10 +34,10 @@ export function ProjectForm({ project, onDone }: { project?: ProjectValues; onDo
           initial={{ scale: 0.6, rotate: -20 }}
           animate={{ scale: 1, rotate: 0 }}
           transition={{ type: "spring", stiffness: 400, damping: 15 }}
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-white shadow-xl"
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-on-accent shadow-xl"
           style={{ background: gradient(colorName), boxShadow: `0 10px 30px -8px ${COLORS[colorName as keyof typeof COLORS].hex}` }}
         >
-          <ProjectIcon name={icon} size={24} />
+          <ProjectIconPreview name={icon} size={24} />
         </motion.span>
         <div className="flex-1">
           <Label htmlFor="name">Name</Label>
@@ -69,24 +70,7 @@ export function ProjectForm({ project, onDone }: { project?: ProjectValues; onDo
 
       <div>
         <Label>Icon</Label>
-        <div className="grid grid-cols-8 gap-1.5">
-          {Object.entries(PROJECT_ICONS).map(([key, Icon]) => (
-            <motion.button
-              type="button"
-              key={key}
-              onClick={() => setIcon(key)}
-              whileHover={{ scale: 1.12 }}
-              whileTap={{ scale: 0.9 }}
-              className={cn(
-                "flex h-9 cursor-pointer items-center justify-center rounded-lg border transition-colors",
-                icon === key ? "border-white/30 bg-white/10 text-white" : "border-transparent text-zinc-500 hover:text-zinc-200",
-              )}
-              aria-label={key}
-            >
-              <Icon size={17} />
-            </motion.button>
-          ))}
-        </div>
+        <IconPicker value={icon} onChange={setIcon} />
       </div>
 
       <FormError message={state?.error} />

@@ -93,9 +93,9 @@ export function AnimatedNumber({ value, className }: { value: number; className?
 /** Slow-moving coloured blobs behind the auth screens. */
 export function Aurora() {
   const blobs = [
-    { c: "bg-violet-600/40", s: "h-[38rem] w-[38rem]", x: ["-10%", "15%", "-10%"], y: ["-20%", "10%", "-20%"], d: 18 },
-    { c: "bg-fuchsia-500/30", s: "h-[30rem] w-[30rem]", x: ["60%", "40%", "60%"], y: ["50%", "20%", "50%"], d: 22 },
-    { c: "bg-cyan-500/25", s: "h-[26rem] w-[26rem]", x: ["10%", "45%", "10%"], y: ["60%", "70%", "60%"], d: 26 },
+    { c: "bg-[color-mix(in_oklab,var(--tm-aurora-1)_40%,transparent)]", s: "h-[38rem] w-[38rem]", x: ["-10%", "15%", "-10%"], y: ["-20%", "10%", "-20%"], d: 18 },
+    { c: "bg-[color-mix(in_oklab,var(--tm-aurora-2)_30%,transparent)]", s: "h-[30rem] w-[30rem]", x: ["60%", "40%", "60%"], y: ["50%", "20%", "50%"], d: 22 },
+    { c: "bg-[color-mix(in_oklab,var(--tm-aurora-3)_25%,transparent)]", s: "h-[26rem] w-[26rem]", x: ["10%", "45%", "10%"], y: ["60%", "70%", "60%"], d: 26 },
   ];
   return (
     <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-zinc-950">
@@ -107,7 +107,7 @@ export function Aurora() {
           transition={{ duration: b.d, repeat: Infinity, ease: "easeInOut" }}
         />
       ))}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,#09090b_75%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,var(--color-zinc-950)_75%)]" />
       <div
         className="absolute inset-0 opacity-[0.07]"
         style={{

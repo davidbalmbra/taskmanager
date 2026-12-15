@@ -39,7 +39,7 @@ export default async function ProjectsPage() {
                     <Card className={`group relative overflow-hidden p-6 transition-colors hover:border-white/20 ${p.archived ? "opacity-60" : ""}`}>
                       <div className="absolute inset-x-0 top-0 h-1 origin-left scale-x-50 transition-transform duration-500 group-hover:scale-x-100" style={{ background: gradient(p.color) }} />
                       <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-10 blur-2xl transition-opacity group-hover:opacity-30" style={{ background: gradient(p.color) }} />
-                      <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-lg transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110" style={{ background: gradient(p.color) }}>
+                      <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl text-on-accent shadow-lg transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110" style={{ background: gradient(p.color) }}>
                         <ProjectIcon name={p.icon} size={22} />
                       </span>
                       <div className="flex items-center gap-2">

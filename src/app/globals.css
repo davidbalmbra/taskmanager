@@ -5,17 +5,43 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* Text/icons drawn on top of accent gradients. Themes override this. */
+@theme {
+  --color-on-accent: #ffffff;
+}
+
+/*
+ * Themes work by overriding Tailwind's colour variables at runtime
+ * (zinc = neutrals, violet/fuchsia = accents, white = main ink). See src/lib/themes.
+ */
 :root {
   color-scheme: dark;
+  --tm-aurora-1: #7c3aed;
+  --tm-aurora-2: #d946ef;
+  --tm-aurora-3: #06b6d4;
 }
 
 body {
-  background: #09090b;
-  color: #f4f4f5;
+  background: var(--color-zinc-950);
+  color: var(--color-zinc-100);
 }
 
 ::selection {
-  background: rgb(139 92 246 / 0.4);
+  background: color-mix(in oklab, var(--color-violet-500) 40%, transparent);
+}
+
+/* Theme switch: circular reveal from the click point (View Transitions API). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: tm-reveal 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes tm-reveal {
+  from { clip-path: circle(0 at var(--tm-reveal-x, 50%) var(--tm-reveal-y, 50%)); }
+  to { clip-path: circle(150vmax at var(--tm-reveal-x, 50%) var(--tm-reveal-y, 50%)); }
 }
 
 * {
@@ -29,7 +55,7 @@ body {
 }
 
 .text-shimmer {
-  background: linear-gradient(90deg, #a78bfa, #f0abfc, #67e8f9, #a78bfa);
+  background: linear-gradient(90deg, var(--color-violet-400), var(--color-fuchsia-300), var(--tm-aurora-3), var(--color-violet-400));
   background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;

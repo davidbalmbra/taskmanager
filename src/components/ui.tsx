@@ -18,7 +18,7 @@ export function Button({
       className={cn(
         "relative inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-all duration-200 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
         variant === "primary" &&
-          "bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white shadow-lg shadow-violet-500/25 hover:shadow-violet-500/40 hover:brightness-110",
+          "bg-gradient-to-r from-violet-500 to-fuchsia-500 text-on-accent shadow-lg shadow-violet-500/25 hover:shadow-violet-500/40 hover:brightness-110",
         variant === "ghost" && "text-zinc-300 hover:bg-white/5 hover:text-white",
         variant === "subtle" && "border border-white/10 bg-white/5 text-zinc-200 hover:bg-white/10",
         variant === "danger" && "border border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20",
@@ -82,7 +82,7 @@ export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
   const hue = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
   return (
     <span
-      className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-2 ring-zinc-950"
+      className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-on-accent ring-2 ring-zinc-950"
       style={{
         width: size,
         height: size,

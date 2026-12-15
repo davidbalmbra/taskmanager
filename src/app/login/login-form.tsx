@@ -23,7 +23,7 @@ export function LoginForm({ appName }: { appName: string }) {
           animate={{ rotate: 0, scale: 1 }}
           transition={{ ...spring, delay: 0.1 }}
         >
-          <CheckSquare className="text-white" size={26} />
+          <CheckSquare className="text-on-accent" size={26} />
         </motion.div>
         <motion.h1
           className="text-2xl font-semibold tracking-tight"

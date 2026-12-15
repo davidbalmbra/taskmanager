@@ -19,6 +19,8 @@ export const users = sqliteTable("users", {
   passwordHash: text("password_hash").notNull(),
   role: text("role", { enum: ["admin", "user"] }).notNull().default("user"),
   active: integer("active", { mode: "boolean" }).notNull().default(true),
+  /** Personal theme choice; null follows the workspace default. */
+  theme: text("theme"),
   createdAt: createdAt(),
   lastLoginAt: integer("last_login_at", { mode: "timestamp" }),
 });

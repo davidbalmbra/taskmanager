@@ -95,7 +95,7 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
                     <TiltCard>
                       <Card className="group p-5 transition-colors hover:border-white/20">
                         <div className="flex items-center gap-3">
-                          <span className="flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-lg transition-transform group-hover:rotate-6" style={{ background: gradient(p.color) }}>
+                          <span className="flex h-10 w-10 items-center justify-center rounded-xl text-on-accent shadow-lg transition-transform group-hover:rotate-6" style={{ background: gradient(p.color) }}>
                             <ProjectIcon name={p.icon} size={18} />
                           </span>
                           <div className="min-w-0">
