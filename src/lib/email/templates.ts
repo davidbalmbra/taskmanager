@@ -24,7 +24,7 @@ export type TemplateData = {
   assigned: { recipientName: string; actorName: string; task: TaskRef };
   status: { recipientName: string; actorName: string; task: TaskRef; from: string | null; to: string };
   comment: { recipientName: string; actorName: string; task: TaskRef; comment: string; files: number };
-  digest: { recipientName: string; overdue: TaskRef[]; today: TaskRef[]; soon: TaskRef[] };
+  digest: { recipientName: string; overdue: TaskRef[]; today: TaskRef[]; soon: TaskRef[]; later: TaskRef[]; undated: TaskRef[] };
   invite: { inviterName: string; email: string; url: string; role: "admin" | "user"; projects: string[]; expiresDays: number };
   reset: { recipientName: string; actorName: string; url: string; expiresHours: number };
   test: { recipientName: string };
@@ -141,7 +141,15 @@ export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K
     }
     case "digest": {
       const d = data as TemplateData["digest"];
-      const total = d.overdue.length + d.today.length + d.soon.length;
+      const groups = [
+        ["Overdue", "#ef4444", d.overdue],
+        ["Due today", "#d97706", d.today],
+        ["Next few days", "#52525b", d.soon],
+        ["Later", "#52525b", d.later],
+        ["No due date", "#71717a", d.undated],
+      ] as const;
+      const total = groups.reduce((n, [, , list]) => n + list.length, 0);
+      const open = `${total} open task${total === 1 ? "" : "s"}`;
       const group = (title: string, color: string, list: TaskRef[]) =>
         list.length === 0
           ? ""
@@ -156,22 +164,20 @@ export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K
               })
               .join("");
       return {
-        subject: d.overdue.length ? `${d.overdue.length} overdue, ${d.today.length} due today` : `Your day: ${d.today.length} due today, ${d.soon.length} coming up`,
+        subject: d.overdue.length ? `${d.overdue.length} overdue, ${d.today.length} due today` : d.today.length || d.soon.length ? `Your day: ${d.today.length} due today, ${d.soon.length} coming up` : `Your day: ${open}`,
         html: layout(b, {
-          preheader: `${total} task${total === 1 ? "" : "s"} need your attention`,
+          preheader: `You have ${open}`,
           heading: `Good morning, ${esc(first(d.recipientName))} ☀️`,
           body:
-            p(`Here's what needs you today.`) +
-            group("Overdue", "#ef4444", d.overdue) +
-            group("Due today", "#d97706", d.today) +
-            group("Next few days", "#52525b", d.soon) +
+            p(`You have ${open}, with the most pressing first.`) +
+            groups.map(([title, color, list]) => group(title, color, list)).join("") +
             button(b, `${b.appUrl}/dashboard`, "Open my tasks"),
         }),
         text:
           `Good morning ${first(d.recipientName)}.\n` +
-          ([["Overdue", d.overdue], ["Due today", d.today], ["Next few days", d.soon]] as const)
-            .filter(([, l]) => l.length)
-            .map(([h, l]) => `\n${h}:\n` + l.map((t) => `- ${t.title} (${t.projectName})${t.dueDate ? ` due ${formatDue(t.dueDate)}` : ""}\n  ${t.url}`).join("\n"))
+          groups
+            .filter(([, , l]) => l.length)
+            .map(([h, , l]) => `\n${h}:\n` + l.map((t) => `- ${t.title} (${t.projectName})${t.dueDate ? ` due ${formatDue(t.dueDate)}` : ""}\n  ${t.url}`).join("\n"))
             .join("\n") +
           `\n\n${b.appUrl}/dashboard\n`,
       };
@@ -250,6 +256,8 @@ export function sampleData(appUrl: string, recipientName: string): TemplateData 
       overdue: [task("Fix broken footer links", "urgent", day(-2))],
       today: [task("Send launch email", "high", day(0), "Marketing"), task("Review SEO report", "medium", day(0))],
       soon: [task("Set up analytics", "low", day(2)), task("Write About page copy", "medium", day(3))],
+      later: [task("Plan the spring campaign", "medium", day(12), "Marketing")],
+      undated: [task("Tidy up the image library", "low", null)],
     },
     invite: { inviterName: "Alex Morgan", email: "you@example.com", url: `${appUrl}/invite/sample`, role: "user", projects: ["Website", "Marketing"], expiresDays: 7 },
     reset: { recipientName, actorName: "Alex Morgan", url: `${appUrl}/reset/sample`, expiresHours: 24 },

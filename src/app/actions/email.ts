@@ -75,7 +75,7 @@ export async function sendTestEmailAction(): Promise<Result> {
 export async function sendMyDigestAction(): Promise<Result> {
   const me = await requireAdmin();
   const d = digestFor(me, localNow().date);
-  if (!d) return { error: "Nothing of yours is overdue or due in the next 3 days, so there's no digest to send." };
+  if (!d) return { error: "You have no open tasks, so there's no digest to send." };
   const r = await sendTemplate(me.email, "digest", d);
   revalidatePath("/settings", "layout");
   return r.ok ? { ok: true, message: `Digest sent to ${me.email}.` } : { error: r.error };

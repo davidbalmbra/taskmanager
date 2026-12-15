@@ -8,11 +8,14 @@ export const SERIES = {
   open: "light-dark(#257de0, #338ced)",
 } as const;
 
-/** Sequential single-hue (green) steps for the completion heatmap, from "none" to "most". */
+/**
+ * Steps for the completion heatmap, from "none" to "most". They are strengths of the active
+ * theme's accent (and its ink for empty days), so they follow theme changes and custom themes.
+ */
 export const HEAT = [
-  "light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.06))",
-  "light-dark(#9be9a8, #0e4429)",
-  "light-dark(#40c463, #006d32)",
-  "light-dark(#30a14e, #26a641)",
-  "light-dark(#216e39, #39d353)",
+  "color-mix(in oklab, var(--color-white) 6%, transparent)",
+  "color-mix(in oklab, var(--color-violet-500) 28%, transparent)",
+  "color-mix(in oklab, var(--color-violet-500) 50%, transparent)",
+  "color-mix(in oklab, var(--color-violet-500) 74%, transparent)",
+  "var(--color-violet-500)",
 ] as const;

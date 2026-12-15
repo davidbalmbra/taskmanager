@@ -98,18 +98,22 @@ function addDays(date: string, n: number) {
   return d.toISOString().slice(0, 10);
 }
 
-/** Builds one user's digest. Returns null when there's nothing to say. */
+/**
+ * Builds one user's digest: every open task of theirs, whenever it's due. listMyTasks sorts by
+ * due date (undated last), so each group is already soonest first. Returns null with no open tasks.
+ */
 export function digestFor(user: SessionUser, today: string) {
   const soonUntil = addDays(today, 3);
   const base = appUrl();
   const refs = listMyTasks(user)
-    .filter((t) => t.dueDate && t.dueDate <= soonUntil)
     .map((t) => ({ ...t, url: t.personal ? `${base}/personal/${t.id}` : `${base}/projects/${t.projectId}/${t.id}` }));
-  const overdue = refs.filter((t) => t.dueDate! < today);
+  if (!refs.length) return null;
+  const overdue = refs.filter((t) => t.dueDate && t.dueDate < today);
   const dueToday = refs.filter((t) => t.dueDate === today);
-  const soon = refs.filter((t) => t.dueDate! > today);
-  if (!overdue.length && !dueToday.length && !soon.length) return null;
-  return { recipientName: user.name, overdue, today: dueToday, soon };
+  const soon = refs.filter((t) => t.dueDate && t.dueDate > today && t.dueDate <= soonUntil);
+  const later = refs.filter((t) => t.dueDate && t.dueDate > soonUntil);
+  const undated = refs.filter((t) => !t.dueDate);
+  return { recipientName: user.name, overdue, today: dueToday, soon, later, undated };
 }
 
 /** Sends the digest to everyone who wants it. Called by the scheduler once a day. */
