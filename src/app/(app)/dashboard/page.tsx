@@ -11,6 +11,10 @@ import { gradient, color } from "@/lib/colors";
 import { ProjectIcon } from "@/lib/icons";
 import { listMyTasks, listStatuses } from "@/lib/tasks";
 import { MyTasks } from "@/components/tasks/my-tasks";
+import { buildReport, recentActivity } from "@/lib/reports";
+import { LineChart, Legend, Ring } from "@/components/charts";
+import { SERIES } from "@/lib/chart-colors";
+import { ActivityFeed } from "@/components/activity-feed";
 
 export const metadata = { title: "Dashboard" };
 
@@ -38,6 +42,9 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
   const done = stat(doneIds.length ? inArray(schema.tasks.statusId, doneIds) : sql`0`);
 
   const myTasks = listMyTasks(user);
+  const trend = buildReport(user, 14, null);
+  const doneById = Object.fromEntries(trend.projectStats.map((p) => [p.id, p]));
+  const activity = recentActivity(user, 8);
   const projectIcons: Record<string, React.ReactNode> = Object.fromEntries(projects.map((p) => [p.id, <ProjectIcon key={p.id} name={p.icon} size={10} />]));
   for (const t of myTasks) if (t.personal) projectIcons[t.projectId] = <UserRound size={10} />;
 
@@ -76,6 +83,34 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
         ))}
       </Stagger>
 
+      <FadeIn delay={0.15} className="mt-4 grid items-start gap-4 lg:grid-cols-5">
+        <Card className="p-5 lg:col-span-3">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-semibold">Last 14 days</h2>
+              <p className="text-xs text-zinc-500">
+                {trend.kpis.completed} completed · {trend.kpis.created} created ·{" "}
+                <Link href="/reports" className="text-violet-300 hover:underline">See reports</Link>
+              </p>
+            </div>
+            <Legend items={[{ label: "Created", color: SERIES.created }, { label: "Completed", color: SERIES.completed }]} />
+          </div>
+          <LineChart
+            label="Tasks created and completed per day over the last 14 days"
+            height={180}
+            dates={trend.series.map((p) => p.date)}
+            lines={[
+              { key: "created", label: "created", color: SERIES.created, values: trend.series.map((p) => p.created) },
+              { key: "completed", label: "completed", color: SERIES.completed, values: trend.series.map((p) => p.completed) },
+            ]}
+          />
+        </Card>
+        <Card className="p-5 lg:col-span-2">
+          <h2 className="mb-2 font-semibold">Recent activity</h2>
+          <ActivityFeed items={activity} />
+        </Card>
+      </FadeIn>
+
       <FadeIn delay={0.2} className="mt-10">
         <div className="mb-4 flex items-baseline gap-2">
           <h2 className="text-lg font-semibold">My tasks</h2>
@@ -112,10 +147,11 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
                           <span className="flex h-10 w-10 items-center justify-center rounded-xl text-on-accent shadow-lg transition-transform group-hover:rotate-6" style={{ background: gradient(p.color) }}>
                             <ProjectIcon name={p.icon} size={18} />
                           </span>
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <p className="truncate font-medium">{p.name}</p>
-                            <p className="text-xs text-zinc-500">{p.taskCount} tasks · {p.memberCount} members</p>
+                            <p className="text-xs text-zinc-500">{doneById[p.id]?.open ?? 0} open · {p.memberCount} members</p>
                           </div>
+                          <Ring value={p.taskCount ? (doneById[p.id]?.done ?? 0) / p.taskCount : 0} color={color(p.color).hex} size={40} />
                         </div>
                       </Card>
                     </TiltCard>
