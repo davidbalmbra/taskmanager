@@ -54,10 +54,11 @@ export async function setupAction(_: FormState, form: FormData): Promise<FormSta
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase(),
   password: z.string(),
+  next: z.string().optional(),
 });
 
 export async function loginAction(_: FormState, form: FormData): Promise<FormState> {
-  const { email, password } = loginSchema.parse(Object.fromEntries(form));
+  const { email, password, next } = loginSchema.parse(Object.fromEntries(form));
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
   const key = `${ip}|${email}`;
   if (isRateLimited(key)) return { error: "Too many attempts. Try again in 15 minutes." };
@@ -71,7 +72,8 @@ export async function loginAction(_: FormState, form: FormData): Promise<FormSta
   clearFailedLogins(key);
   getDb().update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, user.id)).run();
   await createSession(user.id);
-  redirect("/dashboard");
+  // Only same-site paths, so a crafted link can't send people elsewhere.
+  redirect(next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/dashboard");
 }
 
 export async function logoutAction() {

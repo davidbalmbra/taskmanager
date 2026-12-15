@@ -7,7 +7,7 @@ import { loginAction } from "@/app/actions/auth";
 import { Button, Card, Input, Label } from "@/components/ui";
 import { FormError, Spinner, spring } from "@/components/motion";
 
-export function LoginForm({ appName }: { appName: string }) {
+export function LoginForm({ appName, next }: { appName: string; next?: string | null }) {
   const [state, onSubmit, pending] = useFormAction(loginAction);
   return (
     <motion.div
@@ -36,6 +36,7 @@ export function LoginForm({ appName }: { appName: string }) {
       </div>
       <Card className="p-7">
         <form onSubmit={onSubmit} className="space-y-4">
+          {next && <input type="hidden" name="next" value={next} />}
           <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ ...spring, delay: 0.25 }}>
             <Label htmlFor="email">Email</Label>
             <div className="relative">

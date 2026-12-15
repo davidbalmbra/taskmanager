@@ -35,6 +35,14 @@ docker compose up -d --build
 
 Database migrations run automatically when the container starts.
 
+## Connect Claude
+
+Claude can read and manage your tasks through the built-in MCP server at `/api/mcp`.
+
+To connect, add it as a custom connector in Claude, or with `claude mcp add` in Claude Code. You then sign in and approve access.
+
+For full steps, see [docs/claude.md](docs/claude.md) or **Settings › Claude & API**.
+
 ## Develop locally
 
 ```bash

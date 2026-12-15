@@ -50,6 +50,58 @@ export const sessions = sqliteTable(
   (t) => [index("sessions_user_idx").on(t.userId)],
 );
 
+/**
+ * Access for Claude and other API clients. A row is either a personal API token
+ * someone made in Settings, or an app connected through OAuth sign-in (which
+ * also has a refresh token). Only SHA-256 hashes of tokens are stored.
+ */
+export const apiTokens = sqliteTable(
+  "api_tokens",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["personal", "oauth"] }).notNull().default("personal"),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    /** First characters of a personal token, shown in the list so people can tell tokens apart. */
+    prefix: text("prefix").notNull(),
+    /** "read" can only look; "write" can also create and change tasks and comments. */
+    scope: text("scope", { enum: ["read", "write"] }).notNull().default("write"),
+    /** OAuth only: the registered client, and the refresh token that renews access. */
+    clientId: text("client_id"),
+    refreshHash: text("refresh_hash").unique(),
+    refreshExpiresAt: integer("refresh_expires_at", { mode: "timestamp" }),
+    createdAt: createdAt(),
+    lastUsedAt: integer("last_used_at", { mode: "timestamp" }),
+    expiresAt: integer("expires_at", { mode: "timestamp" }),
+  },
+  (t) => [index("api_tokens_user_idx").on(t.userId)],
+);
+
+/** Apps that registered themselves for OAuth sign-in (Dynamic Client Registration). */
+export const oauthClients = sqliteTable("oauth_clients", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  /** JSON array of allowed redirect URIs. */
+  redirectUris: text("redirect_uris").notNull(),
+  createdAt: createdAt(),
+});
+
+/** Short-lived authorization codes, swapped for tokens at the token endpoint. */
+export const oauthCodes = sqliteTable("oauth_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  clientId: text("client_id").notNull(),
+  userId: integer("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  redirectUri: text("redirect_uri").notNull(),
+  codeChallenge: text("code_challenge").notNull(),
+  scope: text("scope", { enum: ["read", "write"] }).notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
+});
+
 /** Every app setting lives here as JSON, so the container needs no env vars. */
 export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
@@ -210,6 +262,7 @@ export const activity = sqliteTable(
 );
 
 export type User = typeof users.$inferSelect;
+export type ApiToken = typeof apiTokens.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type Status = typeof statuses.$inferSelect;
 export type Task = typeof tasks.$inferSelect;

@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
-import { Building2, ListChecks, Mail, Palette, UserRound } from "lucide-react";
+import { Building2, ListChecks, Mail, Palette, Sparkles, UserRound } from "lucide-react";
 import type { Status } from "@/lib/db/schema";
 import { StatusesPanel } from "./statuses-panel";
 import type { ThemeWithSource } from "@/lib/themes/types";
@@ -12,6 +12,7 @@ import { AppearancePanel } from "./appearance-panel";
 import { AccountPanel } from "./account-panel";
 import { EmailPanel, type EmailPanelProps } from "./email-panel";
 import type { NotifyPrefs } from "@/lib/email/config-types";
+import { ClaudePanel, type ClaudePanelProps } from "./claude-panel";
 
 type Props = {
   initialTab?: string;
@@ -25,12 +26,14 @@ type Props = {
   taskCounts: Record<number, number>;
   email: EmailPanelProps | null;
   notify: { prefs: NotifyPrefs; emailOn: boolean; events: Record<keyof NotifyPrefs, boolean> };
+  claude: ClaudePanelProps;
 };
 
 export function SettingsView(props: Props) {
   const tabs = [
     { id: "appearance", label: "Appearance", icon: Palette },
     { id: "account", label: "My account", icon: UserRound },
+    { id: "claude", label: "Claude & API", icon: Sparkles },
     ...(props.isAdmin
       ? [
           { id: "workspace", label: "Workspace", icon: Building2 },
@@ -84,6 +87,7 @@ export function SettingsView(props: Props) {
             />
           )}
           {tab === "account" && <AccountPanel me={props.me} notify={props.notify} />}
+          {tab === "claude" && <ClaudePanel {...props.claude} />}
           {tab === "workspace" && <WorkspacePanel appName={props.appName} />}
           {tab === "statuses" && <StatusesPanel statuses={props.statuses} taskCounts={props.taskCounts} />}
           {tab === "email" && props.email && <EmailPanel {...props.email} />}

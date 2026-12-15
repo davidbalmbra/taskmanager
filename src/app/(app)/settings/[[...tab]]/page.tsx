@@ -3,6 +3,10 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getDb, schema } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
+import { headers } from "next/headers";
+import { baseUrl } from "@/lib/base-url";
+import { listApiTokens } from "@/lib/api-tokens";
+import { MCP_TOOL_SUMMARY } from "@/lib/mcp/server";
 import { listThemes, themeForUser, workspaceTheme } from "@/lib/themes";
 import { listStatuses } from "@/lib/tasks";
 import { count } from "drizzle-orm";
@@ -19,7 +23,7 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
   const user = await requireUser();
   const { tab: tabPath } = await props.params;
   const { tab: legacyTab } = await props.searchParams;
-  const tabs = ["appearance", "account", ...(user.role === "admin" ? ["workspace", "statuses", "email"] : [])];
+  const tabs = ["appearance", "account", "claude", ...(user.role === "admin" ? ["workspace", "statuses", "email"] : [])];
   const tab = tabPath?.[0];
   // /settings and old ?tab= links land on a real tab URL.
   if (!tab || tabPath.length > 1 || !tabs.includes(tab)) {
@@ -76,7 +80,7 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader title="Settings" subtitle={isAdmin ? "Workspace, appearance and your account." : "Appearance and your account."} />
+      <PageHeader title="Settings" subtitle={isAdmin ? "Workspace, appearance, your account and Claude." : "Appearance, your account and Claude."} />
       <SettingsView
         initialTab={tab}
         isAdmin={isAdmin}
@@ -88,6 +92,18 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
         statuses={isAdmin ? listStatuses() : []}
         taskCounts={taskCounts}
         email={email}
+        claude={{
+          mcpUrl: `${baseUrl(await headers())}/api/mcp`,
+          publicUrl: Boolean(getSetting("app.url")),
+          tokens: listApiTokens(user.id).map((t) => ({
+            ...t,
+            createdAt: t.createdAt.toISOString(),
+            lastUsedAt: t.lastUsedAt?.toISOString() ?? null,
+            expiresAt: t.expiresAt?.toISOString() ?? null,
+            refreshExpiresAt: t.refreshExpiresAt?.toISOString() ?? null,
+          })),
+          tools: MCP_TOOL_SUMMARY,
+        }}
         notify={{ prefs: parsePrefs(me.notifyPrefs), emailOn: ready, events: { assigned: events.assigned, status: events.status, comment: events.comment, digest: events.digest } }}
       />
     </div>

@@ -8,11 +8,14 @@ export function proxy(request: NextRequest) {
   if (PUBLIC.some((p) => pathname === p || pathname.startsWith(p + "/"))) return NextResponse.next();
   if (pathname === "/") return NextResponse.next();
   if (!request.cookies.has("tm_session")) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    const login = new URL("/login", request.url);
+    // Come back here after signing in (used by the Claude connection screen and deep links).
+    if (!pathname.startsWith("/api/") && pathname !== "/dashboard") login.searchParams.set("next", pathname + request.nextUrl.search);
+    return NextResponse.redirect(login);
   }
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/health).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/health|api/mcp|api/oauth|\\.well-known).*)"],
 };
