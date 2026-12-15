@@ -72,9 +72,8 @@ export async function destroySession() {
   jar.delete(SESSION_COOKIE);
 }
 
-export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!token) return null;
+/** The active user behind a session cookie token, or null if the session is gone or expired. */
+export function userForSessionToken(token: string): SessionUser | null {
   const row = getDb()
     .select({
       id: schema.users.id,
@@ -93,6 +92,15 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     )
     .get();
   return row ?? null;
+}
+
+export async function sessionToken(): Promise<string | null> {
+  return (await cookies()).get(SESSION_COOKIE)?.value ?? null;
+}
+
+export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
+  const token = await sessionToken();
+  return token ? userForSessionToken(token) : null;
 });
 
 export async function requireUser(): Promise<SessionUser> {

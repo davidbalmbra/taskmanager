@@ -1,4 +1,4 @@
-import { getCurrentUser } from "@/lib/auth";
+import { sessionToken, userForSessionToken } from "@/lib/auth";
 import { canSeeProject } from "@/lib/access";
 import { bus, type LiveEvent } from "@/lib/realtime";
 
@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
  * The browser keeps one open per tab and refreshes the page when something changes.
  */
 export async function GET(request: Request) {
-  const user = await getCurrentUser();
-  if (!user) return new Response("Unauthorized", { status: 401 });
+  const token = await sessionToken();
+  if (!token || !userForSessionToken(token)) return new Response("Unauthorized", { status: 401 });
 
   const encoder = new TextEncoder();
   let cleanup = () => {};
@@ -23,8 +23,17 @@ export async function GET(request: Request) {
           cleanup();
         }
       };
+      const close = () => {
+        cleanup();
+        try {
+          controller.close();
+        } catch {}
+      };
       const onEvent = (e: LiveEvent) => {
-        // Permission is checked per event, so losing access to a project stops its updates.
+        // The session and role are re-read for every event, so signing someone out,
+        // disabling them or changing their role takes effect on open tabs straight away.
+        const user = userForSessionToken(token);
+        if (!user) return close();
         if (e.scope === "project" && (!e.projectId || !canSeeProject(user, e.projectId))) return;
         send(`data: ${JSON.stringify(e)}\n\n`);
       };
@@ -35,12 +44,7 @@ export async function GET(request: Request) {
         clearInterval(ping);
         bus.off("event", onEvent);
       };
-      request.signal.addEventListener("abort", () => {
-        cleanup();
-        try {
-          controller.close();
-        } catch {}
-      });
+      request.signal.addEventListener("abort", close);
       send("retry: 3000\n\n");
     },
     cancel() {
