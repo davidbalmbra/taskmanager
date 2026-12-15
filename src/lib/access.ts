@@ -24,8 +24,8 @@ export function listVisibleProjects(user: SessionUser) {
   const ids = visibleProjectIds(user);
   if (ids !== "all" && ids.length === 0) return [];
   // Workspace admins count as members of every project.
-  const memberCount = sql<number>`(select count(*) from users u where u.active = 1 and (u.role = 'admin' or exists (select 1 from project_members pm where pm.project_id = ${schema.projects.id} and pm.user_id = u.id)))`;
-  const taskCount = sql<number>`(select count(*) from tasks t where t.project_id = ${schema.projects.id})`;
+  const memberCount = sql<number>`(select count(*) from users u where u.active = 1 and (u.role = 'admin' or exists (select 1 from project_members pm where pm.project_id = "projects"."id" and pm.user_id = u.id)))`;
+  const taskCount = sql<number>`(select count(*) from tasks t where t.project_id = "projects"."id")`;
   return db
     .select({
       id: schema.projects.id,

@@ -13,12 +13,12 @@ export function StatusDot({ c, size = 10 }: { c: string; size?: number }) {
   return <span className="inline-block shrink-0 rounded-full" style={{ width: size, height: size, background: color(c).hex, boxShadow: `0 0 10px ${color(c).hex}66` }} />;
 }
 
-export function StatusPill({ status }: { status: StatusLite | undefined }) {
-  if (!status) return <span className="text-xs text-zinc-500">No status</span>;
+export function StatusPill({ status, className }: { status: StatusLite | undefined; className?: string }) {
+  if (!status) return <span className={cn("text-xs text-zinc-500", className)}>No status</span>;
   const c = color(status.color).hex;
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium" style={{ background: `${c}1f`, color: c }}>
-      <StatusDot c={status.color} size={7} /> {status.name}
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium", className)} style={{ background: `${c}24`, borderColor: `${c}40`, color: c }}>
+      <StatusDot c={status.color} size={7} /> <span className="truncate">{status.name}</span>
     </span>
   );
 }

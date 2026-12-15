@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "./db";
-import { canManageProject, canSeeProject } from "./access";
+import { canManageProject, canSeeProject, visibleProjectIds } from "./access";
 import type { SessionUser } from "./auth";
 
 export function listStatuses() {
@@ -134,4 +134,62 @@ export function getTaskDetail(user: SessionUser, taskId: number) {
     })),
     activity: activity.map((a) => ({ ...a, data: JSON.parse(a.data) as Record<string, unknown>, createdAt: a.createdAt.toISOString() })),
   };
+}
+
+export type MyTask = {
+  id: number;
+  title: string;
+  projectId: number;
+  projectName: string;
+  projectColor: string;
+  statusId: number | null;
+  priority: TaskListItem["priority"];
+  dueDate: string | null;
+};
+
+const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 } as const;
+
+/**
+ * Open tasks assigned to the user, in projects they can see (archived projects skipped).
+ * Sorted by due date (soonest first, no date last), then priority, then oldest first.
+ */
+export function listMyTasks(user: SessionUser): MyTask[] {
+  const db = getDb();
+  const doneIds = new Set(listStatuses().filter((s) => s.isDone).map((s) => s.id));
+  const visible = visibleProjectIds(user);
+  const rows = db
+    .select({
+      id: schema.tasks.id,
+      title: schema.tasks.title,
+      projectId: schema.tasks.projectId,
+      projectName: schema.projects.name,
+      projectColor: schema.projects.color,
+      archived: schema.projects.archived,
+      statusId: schema.tasks.statusId,
+      priority: schema.tasks.priority,
+      dueDate: schema.tasks.dueDate,
+      createdAt: schema.tasks.createdAt,
+    })
+    .from(schema.taskAssignees)
+    .innerJoin(schema.tasks, eq(schema.tasks.id, schema.taskAssignees.taskId))
+    .innerJoin(schema.projects, eq(schema.projects.id, schema.tasks.projectId))
+    .where(eq(schema.taskAssignees.userId, user.id))
+    .all()
+    .filter((t) => !t.archived && !(t.statusId && doneIds.has(t.statusId)) && (visible === "all" || visible.includes(t.projectId)));
+  rows.sort(
+    (a, b) =>
+      (a.dueDate ?? "9999-99-99").localeCompare(b.dueDate ?? "9999-99-99") ||
+      PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
+      a.createdAt.getTime() - b.createdAt.getTime(),
+  );
+  return rows.map((t) => ({
+    id: t.id,
+    title: t.title,
+    projectId: t.projectId,
+    projectName: t.projectName,
+    projectColor: t.projectColor,
+    statusId: t.statusId,
+    priority: t.priority,
+    dueDate: t.dueDate,
+  }));
 }

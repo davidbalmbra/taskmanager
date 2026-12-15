@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Clock, Download, FileText, History, MessageSquare, Paperclip, Pencil, Send, Trash2, X,
@@ -301,8 +301,15 @@ function Comments({ detail, meName, run, pending }: { detail: TaskDetail; meName
   const [editing, setEditing] = useState<number | null>(null);
   const [editText, setEditText] = useState("");
 
+  const saveEdit = (id: number) =>
+    run(async () => {
+      const r = await editCommentAction(id, editText);
+      if (!r.error) setEditing(null);
+      return r;
+    });
+
   const send = () => {
-    if (!body.trim() && !files.length) return;
+    if (pending || (!body.trim() && !files.length)) return;
     const fd = new FormData();
     fd.set("body", body);
     files.forEach((f) => fd.append("files", f));
@@ -334,9 +341,15 @@ function Comments({ detail, meName, run, pending }: { detail: TaskDetail; meName
                 </div>
                 {editing === c.id ? (
                   <div className="mt-1.5 space-y-2">
-                    <Textarea value={editText} onChange={(e) => setEditText(e.target.value)} className="field-sizing-content min-h-16" autoFocus />
+                    <Textarea
+                      value={editText}
+                      onChange={(e) => setEditText(e.target.value)}
+                      onKeyDown={(e) => enterToSend(e, setEditText, () => saveEdit(c.id))}
+                      className="field-sizing-content min-h-16"
+                      autoFocus
+                    />
                     <div className="flex gap-2">
-                      <Button className="py-1.5" disabled={pending} onClick={() => run(async () => { const r = await editCommentAction(c.id, editText); if (!r.error) setEditing(null); return r; })}>Save</Button>
+                      <Button className="py-1.5" disabled={pending} onClick={() => saveEdit(c.id)}>Save</Button>
                       <Button variant="ghost" className="py-1.5" onClick={() => setEditing(null)}>Cancel</Button>
                     </div>
                   </div>
@@ -365,8 +378,8 @@ function Comments({ detail, meName, run, pending }: { detail: TaskDetail; meName
           <textarea
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && send()}
-            placeholder="Write a comment…  (Ctrl/⌘ + Enter to send)"
+            onKeyDown={(e) => enterToSend(e, setBody, send)}
+            placeholder="Write a comment…  (Enter to send, Ctrl/⌘ + Enter for a new line)"
             className="field-sizing-content min-h-10 flex-1 resize-none bg-transparent text-sm outline-none placeholder:text-zinc-500"
             aria-label="New comment"
           />
@@ -380,6 +393,21 @@ function Comments({ detail, meName, run, pending }: { detail: TaskDetail; meName
       </div>
     </div>
   );
+}
+
+/** Enter sends; Ctrl/⌘ + Enter (or Shift + Enter) inserts a new line. */
+function enterToSend(e: React.KeyboardEvent<HTMLTextAreaElement>, setValue: (v: string) => void, submit: () => void) {
+  if (e.key !== "Enter" || e.nativeEvent.isComposing || e.shiftKey) return;
+  e.preventDefault();
+  if (e.metaKey || e.ctrlKey) {
+    const el = e.currentTarget;
+    const { selectionStart: a, selectionEnd: b, value } = el;
+    const next = value.slice(0, a) + "\n" + value.slice(b);
+    flushSync(() => setValue(next));
+    el.setSelectionRange(a + 1, a + 1);
+    return;
+  }
+  submit();
 }
 
 function describe(a: TaskDetail["activity"][number]) {

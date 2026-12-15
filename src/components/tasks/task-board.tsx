@@ -1,14 +1,15 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronRight, ListTodo, MessageSquare, Paperclip, Plus, Search, X } from "lucide-react";
 import type { TaskListItem } from "@/lib/tasks";
 import { PRIORITIES, PRIORITY_META, type Priority } from "@/lib/task-meta";
-import { toggleTaskDoneAction, updateTaskAction } from "@/app/actions/tasks";
+import { createTaskAction, toggleTaskDoneAction, updateTaskAction } from "@/app/actions/tasks";
 import { Button, Card, Input, Select, cn } from "@/components/ui";
-import { AvatarStack, DoneCheck, DueChip, PriorityIcon, StatusDot, type MemberLite, type StatusLite } from "./bits";
+import { Spinner } from "@/components/motion";
+import { AvatarStack, DoneCheck, DueChip, PriorityIcon, StatusDot, StatusPill, type MemberLite, type StatusLite } from "./bits";
 import { NewTaskModal } from "./new-task-modal";
 
 type Props = { projectId: number; tasks: TaskListItem[]; statuses: StatusLite[]; members: MemberLite[]; meId: number };
@@ -166,6 +167,7 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId }: Props) 
                         </AnimatePresence>
                         {items.length === 0 && <li className="px-4 py-3 text-xs text-zinc-600">{filtersOn ? "No matching tasks" : "Nothing here"}</li>}
                       </ul>
+                      <QuickAdd projectId={projectId} status={status} />
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -223,15 +225,71 @@ function TaskRow({
       </span>
       <DueChip due={task.dueDate} done={done} />
       <AvatarStack ids={task.assigneeIds} members={members} size={22} />
-      <select
-        value={task.statusId ?? ""}
-        onClick={(e) => e.stopPropagation()}
-        onChange={(e) => onStatus(Number(e.target.value))}
-        className="w-28 cursor-pointer appearance-none truncate rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs text-zinc-400 opacity-0 transition-opacity hover:border-white/10 focus:opacity-100 group-hover:opacity-100 [&>option]:bg-zinc-900"
-        aria-label="Change status"
-      >
-        {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-      </select>
+      <span className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
+        <StatusPill status={status} className="w-28 justify-start transition-[filter] hover:brightness-125" />
+        <select
+          value={task.statusId ?? ""}
+          onChange={(e) => onStatus(Number(e.target.value))}
+          className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0 [&>option]:bg-zinc-900 [&>option]:text-zinc-100"
+          aria-label="Change status"
+        >
+          {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+      </span>
     </motion.li>
+  );
+}
+
+/** Type a title, press Enter: the task is created in this status and the field clears, ready for the next one. */
+function QuickAdd({ projectId, status }: { projectId: number; status: StatusLite }) {
+  const [title, setTitle] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const ref = useRef<HTMLInputElement>(null);
+
+  const add = () => {
+    const t = title.trim();
+    if (!t) return;
+    setTitle("");
+    setError(null);
+    startTransition(async () => {
+      const fd = new FormData();
+      fd.set("projectId", String(projectId));
+      fd.set("title", t);
+      fd.set("statusId", String(status.id));
+      const r = await createTaskAction(fd);
+      if (r.error) {
+        setError(r.error);
+        setTitle((cur) => cur || t);
+      }
+    });
+  };
+
+  return (
+    <div className="border-t border-white/[0.05]">
+      <label className="flex cursor-text items-center gap-3 px-4 py-2 text-zinc-500 focus-within:text-zinc-300">
+        {pending ? <Spinner /> : <Plus size={15} className="shrink-0" />}
+        <input
+          ref={ref}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              add();
+            } else if (e.key === "Escape") {
+              setTitle("");
+              ref.current?.blur();
+            }
+          }}
+          maxLength={200}
+          placeholder={`Add a task to ${status.name}…`}
+          aria-label={`Quick add to ${status.name}`}
+          className="min-w-0 flex-1 bg-transparent py-1 text-sm text-zinc-100 outline-none placeholder:text-zinc-500"
+        />
+        {title.trim() && <span className="hidden text-[11px] text-zinc-500 sm:block">Enter to add</span>}
+      </label>
+      {error && <p className="px-4 pb-2 text-xs text-red-300">{error}</p>}
+    </div>
   );
 }

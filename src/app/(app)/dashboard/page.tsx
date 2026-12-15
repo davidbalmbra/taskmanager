@@ -9,6 +9,8 @@ import { Card } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
 import { gradient, color } from "@/lib/colors";
 import { ProjectIcon } from "@/lib/icons";
+import { listMyTasks, listStatuses } from "@/lib/tasks";
+import { MyTasks } from "@/components/tasks/my-tasks";
 
 export const metadata = { title: "Dashboard" };
 
@@ -34,6 +36,9 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
   const open = stat(notDone);
   const overdue = stat(and(notDone, isNotNull(schema.tasks.dueDate), lt(schema.tasks.dueDate, today)));
   const done = stat(doneIds.length ? inArray(schema.tasks.statusId, doneIds) : sql`0`);
+
+  const myTasks = listMyTasks(user);
+  const projectIcons = Object.fromEntries(projects.map((p) => [p.id, <ProjectIcon key={p.id} name={p.icon} size={10} />]));
 
   const cards = [
     { label: "Projects", value: projects.length, icon: FolderKanban, c: "violet" },
@@ -69,6 +74,14 @@ export default async function DashboardPage(props: PageProps<"/dashboard">) {
           </StaggerItem>
         ))}
       </Stagger>
+
+      <FadeIn delay={0.2} className="mt-10">
+        <div className="mb-4 flex items-baseline gap-2">
+          <h2 className="text-lg font-semibold">My tasks</h2>
+          {myTasks.length > 0 && <span className="text-sm text-zinc-500">{myTasks.length} open · by due date, then priority</span>}
+        </div>
+        <MyTasks tasks={myTasks} statuses={listStatuses()} projectIcons={projectIcons} />
+      </FadeIn>
 
       <FadeIn delay={0.3} className="mt-10">
         <h2 className="mb-4 text-lg font-semibold">Your projects</h2>
