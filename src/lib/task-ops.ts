@@ -46,7 +46,12 @@ export const createSchema = z.object({
   assigneeIds: z.array(z.number().int()).default([]),
 });
 
-export function createTask(me: SessionUser, input: z.input<typeof createSchema>, uploads: Upload[] = []): OpResult {
+export function createTask(
+  me: SessionUser,
+  input: z.input<typeof createSchema>,
+  uploads: Upload[] = [],
+  opts: { recurrenceId?: string; notify?: boolean; quiet?: boolean } = {},
+): OpResult {
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
@@ -66,14 +71,15 @@ export function createTask(me: SessionUser, input: z.input<typeof createSchema>,
       dueDate: due,
       createdById: me.id,
       completedAt: isDoneStatus(statusId) ? new Date() : null,
+      recurrenceId: opts.recurrenceId ?? null,
     }).returning({ id: schema.tasks.id }).get();
     if (assignees.length) tx.insert(schema.taskAssignees).values(assignees.map((userId) => ({ taskId: t.id, userId }))).run();
     if (uploads.length) tx.insert(schema.attachments).values(uploads.map((u) => ({ ...u, taskId: t.id, userId: me.id }))).run();
     return t.id;
   });
-  logActivity({ projectId: d.projectId, taskId, userId: me.id, type: "task.created" });
-  if (assignees.length) after(() => notifyAssigned(me, taskId, assignees));
-  refresh(d.projectId, me, `added “${d.title}”`, taskId);
+  logActivity({ projectId: d.projectId, taskId, userId: me.id, type: "task.created", data: opts.recurrenceId ? { repeat: true } : undefined });
+  if (assignees.length && opts.notify !== false) after(() => notifyAssigned(me, taskId, assignees));
+  if (!opts.quiet) refresh(d.projectId, me, `added “${d.title}”`, taskId);
   return { ok: true, id: taskId };
 }
 

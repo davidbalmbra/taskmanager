@@ -1,4 +1,5 @@
 import "server-only";
+import { describeDays } from "./recurring-shared";
 import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import { canManageProject, canSeeProject, visibleProjectIds } from "./access";
@@ -36,6 +37,8 @@ export type TaskListItem = {
   assigneeIds: number[];
   commentCount: number;
   attachmentCount: number;
+  /** Made by a repeating schedule that still exists. */
+  repeats: boolean;
 };
 
 export function listProjectTasks(projectId: string): TaskListItem[] {
@@ -60,6 +63,7 @@ export function listProjectTasks(projectId: string): TaskListItem[] {
     assigneeIds: assignees.filter((a) => a.taskId === t.id).map((a) => a.userId),
     commentCount: c[t.id] ?? 0,
     attachmentCount: f[t.id] ?? 0,
+    repeats: t.recurrenceId != null,
   }));
 }
 
@@ -106,10 +110,19 @@ export function getTaskDetail(user: SessionUser, taskId: string) {
     .all();
   const assigneeIds = db.select({ userId: schema.taskAssignees.userId }).from(schema.taskAssignees).where(eq(schema.taskAssignees.taskId, taskId)).all().map((r) => r.userId);
 
+  const rec = task.recurrenceId
+    ? db.select({ days: schema.recurrences.days, endDate: schema.recurrences.endDate, paused: schema.recurrences.paused }).from(schema.recurrences).where(eq(schema.recurrences.id, task.recurrenceId)).get()
+    : undefined;
+  let recDays: number[] = [];
+  try {
+    recDays = rec ? JSON.parse(rec.days) : [];
+  } catch {}
+
   return {
     id: task.id,
     projectId: task.projectId,
     title: task.title,
+    repeat: rec ? { summary: describeDays(recDays), endDate: rec.endDate, paused: rec.paused } : null,
     description: task.description,
     statusId: task.statusId,
     priority: task.priority,

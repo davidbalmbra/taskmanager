@@ -5,6 +5,8 @@ import {
   sqliteTable,
   text,
   index,
+  uniqueIndex,
+  type AnySQLiteColumn,
 } from "drizzle-orm/sqlite-core";
 
 /** Random UUID primary key for rows that show up in URLs and the API. */
@@ -176,11 +178,67 @@ export const tasks = sqliteTable(
     createdAt: createdAt(),
     updatedAt: createdAt(),
     completedAt: integer("completed_at", { mode: "timestamp" }),
+    /** Set on tasks made by a repeating schedule. */
+    recurrenceId: text("recurrence_id").references((): AnySQLiteColumn => recurrences.id, { onDelete: "set null" }),
   },
   (t) => [
     index("tasks_project_idx").on(t.projectId),
     index("tasks_status_idx").on(t.statusId),
+    // One task per schedule per day, even if two servers or ticks race.
+    uniqueIndex("tasks_recurrence_day_idx").on(t.recurrenceId, t.dueDate).where(sql`${t.recurrenceId} is not null`),
   ],
+);
+
+/**
+ * A repeating task: on each chosen weekday between the start and end dates, a
+ * task is created from these fields, due that day.
+ */
+export const recurrences = sqliteTable(
+  "recurrences",
+  {
+    id: uuidPk(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    priority: text("priority", { enum: ["low", "medium", "high", "urgent"] }).notNull().default("medium"),
+    statusId: integer("status_id").references(() => statuses.id, { onDelete: "set null" }),
+    /** JSON array of user ids. */
+    assigneeIds: text("assignee_ids").notNull().default("[]"),
+    /** JSON array of weekdays, 0 = Sunday … 6 = Saturday. */
+    days: text("days").notNull(),
+    startDate: text("start_date").notNull(), // YYYY-MM-DD
+    endDate: text("end_date"), // YYYY-MM-DD, inclusive; null = no end
+    paused: integer("paused", { mode: "boolean" }).notNull().default(false),
+    /** The last day a task was made, so each day runs once. */
+    lastRunDate: text("last_run_date"),
+    createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("recurrences_project_idx").on(t.projectId)],
+);
+
+/** Saved starting points for new tasks, per project. */
+export const taskTemplates = sqliteTable(
+  "task_templates",
+  {
+    id: uuidPk(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    priority: text("priority", { enum: ["low", "medium", "high", "urgent"] }).notNull().default("medium"),
+    statusId: integer("status_id").references(() => statuses.id, { onDelete: "set null" }),
+    assigneeIds: text("assignee_ids").notNull().default("[]"),
+    /** Due this many days after the task is made; null = no due date. */
+    dueInDays: integer("due_in_days"),
+    createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("task_templates_project_idx").on(t.projectId)],
 );
 
 export const taskAssignees = sqliteTable(
@@ -266,6 +324,8 @@ export type ApiToken = typeof apiTokens.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type Status = typeof statuses.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
+export type Recurrence = typeof recurrences.$inferSelect;
+export type TaskTemplate = typeof taskTemplates.$inferSelect;
 
 /** Recent outgoing emails, for the Email settings log. Trimmed to the newest 200. */
 export const emailLog = sqliteTable("email_log", {

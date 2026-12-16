@@ -11,6 +11,7 @@ import { saveEmailSettingsAction, sendMyDigestAction, sendTestEmailAction, setDi
 import { SelectMenu } from "@/components/popover";
 import { SYSTEM_TEMPLATES, TEMPLATE_INFO, type EmailEvents, type Provider } from "@/lib/email/config-types";
 import { Section, SavedNote } from "./section";
+import { WEEK, describeDays } from "@/lib/recurring-shared";
 
 export type EmailPanelProps = {
   config: {
@@ -299,24 +300,7 @@ function NotificationsSection({
 }
 
 // Monday first, as people usually read a week.
-const WEEK = [
-  { d: 1, short: "Mon", long: "Monday" },
-  { d: 2, short: "Tue", long: "Tuesday" },
-  { d: 3, short: "Wed", long: "Wednesday" },
-  { d: 4, short: "Thu", long: "Thursday" },
-  { d: 5, short: "Fri", long: "Friday" },
-  { d: 6, short: "Sat", long: "Saturday" },
-  { d: 0, short: "Sun", long: "Sunday" },
-];
 
-function describeDays(days: number[]) {
-  const set = new Set(days);
-  if (set.size === 7) return "every day";
-  if (set.size === 0) return "never, as no days are picked";
-  if (set.size === 5 && [1, 2, 3, 4, 5].every((d) => set.has(d))) return "on weekdays";
-  if (set.size === 2 && set.has(0) && set.has(6)) return "at weekends";
-  return "on " + WEEK.filter((w) => set.has(w.d)).map((w) => w.short).join(", ");
-}
 
 /** Which weekdays, and at what hour, the digest goes out. Saves as soon as it changes. */
 function DigestSchedule({ hour: initialHour, days: initialDays }: { hour: number; days: number[] }) {

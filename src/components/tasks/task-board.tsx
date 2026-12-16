@@ -4,7 +4,7 @@ import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { LIVE_EVENT } from "@/components/live-updates";
 import { useRouter } from "next/navigation";
-import { Check, ChevronRight, ListTodo, Minus, MessageSquare, Paperclip, Plus, Search, X } from "lucide-react";
+import { Check, ChevronRight, ListTodo, Minus, MessageSquare, Paperclip, Plus, Repeat, Search, X } from "lucide-react";
 import type { TaskListItem } from "@/lib/tasks";
 import { PRIORITIES, PRIORITY_META, type Priority } from "@/lib/task-meta";
 import { bulkDeleteTasksAction, bulkUpdateTasksAction, createTaskAction, toggleTaskDoneAction, updateTaskAction } from "@/app/actions/tasks";
@@ -17,6 +17,7 @@ import { FilterMenu } from "./filter-menu";
 import { Spinner } from "@/components/motion";
 import { DoneCheck, DueChip, PriorityIcon, StatusDot, StatusPill, type MemberLite, type StatusLite } from "./bits";
 import { NewTaskModal } from "./new-task-modal";
+import { RepeatsModal } from "./repeats-modal";
 import { AssigneeMenu } from "./assignee-menu";
 
 type Props = {
@@ -63,6 +64,13 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
   };
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
   const [creating, setCreating] = useState<number | null | false>(false);
+  const [managing, setManaging] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
 
   const doneIds = new Set(statuses.filter((s) => s.isDone).map((s) => s.id));
   const defaultId = statuses.find((s) => s.isDefault)?.id ?? statuses.find((s) => !s.isDone)?.id ?? null;
@@ -214,10 +222,27 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
             <X size={14} />
           </Button>
         )}
+        <Button variant="ghost" onClick={() => setManaging(true)} title="Repeating tasks and templates" aria-label="Repeating tasks and templates">
+          <Repeat size={16} /> <span className="hidden sm:inline">Repeats</span>
+        </Button>
         <Button onClick={() => setCreating(null)}>
           <Plus size={16} /> New task
         </Button>
       </div>
+      <AnimatePresence>
+        {notice && (
+          <motion.p
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            role="status"
+            onClick={() => setNotice(null)}
+            className="-mt-2 mb-4 flex cursor-pointer items-center gap-2 rounded-xl border border-violet-400/25 bg-violet-500/10 px-4 py-2 text-sm text-violet-100"
+          >
+            <Repeat size={14} /> {notice}
+          </motion.p>
+        )}
+      </AnimatePresence>
 
       {total > 0 && (
         <div className="mb-5 flex items-center gap-3">
@@ -347,7 +372,9 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
         personal={personal}
         initialStatusId={creating || defaultId}
         onCreated={(id) => open(id)}
+        onRepeatSaved={setNotice}
       />
+      <RepeatsModal open={managing} onClose={() => setManaging(false)} projectId={projectId} statuses={statuses} members={members} personal={personal} />
     </div>
   );
 }
@@ -425,6 +452,7 @@ function TaskRow({
         {task.commentCount > 0 && <span className="flex items-center gap-1"><MessageSquare size={12} /> {task.commentCount}</span>}
         {task.attachmentCount > 0 && <span className="flex items-center gap-1"><Paperclip size={12} /> {task.attachmentCount}</span>}
       </span>
+      {task.repeats && <span title="Repeating task" aria-label="Repeating task" className="flex shrink-0 text-violet-300/80"><Repeat size={13} /></span>}
       <DueChip due={task.dueDate} done={done} />
       {onAssignees && <span className="shrink-0" onClick={(e) => e.stopPropagation()}><AssigneeMenu variant="compact" members={members} value={task.assigneeIds} onChange={onAssignees} /></span>}
       <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -517,8 +545,11 @@ function SelectBox({ state, label, revealed, onToggle }: { state: "all" | "some"
       }}
       className={cn(
         "relative flex h-[18px] w-[18px] shrink-0 cursor-pointer items-center justify-center rounded-[5px] border transition-all",
-        on ? "border-transparent bg-gradient-to-br from-violet-500 to-fuchsia-500 text-on-accent shadow-md shadow-violet-500/30" : "border-white/25 hover:border-white/50",
-        !on && !revealed && "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-hover/head:opacity-100 [@media(hover:none)]:opacity-100",
+        on
+          ? "border-transparent bg-gradient-to-br from-violet-500 to-fuchsia-500 text-on-accent shadow-md shadow-violet-500/30"
+          : revealed
+            ? "border-white/40 hover:border-white/60"
+            : "border-white/25 group-hover:border-white/45 group-hover/head:border-white/45 hover:!border-white/60",
       )}
     >
       <AnimatePresence initial={false}>

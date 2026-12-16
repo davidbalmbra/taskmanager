@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore, useTransition } from "react"
 import { createPortal, flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
-  Clock, Download, FileText, History, MessageSquare, Paperclip, Pencil, Send, Trash2, X,
+  Clock, Download, FileText, History, LayoutTemplate, MessageSquare, Paperclip, Pencil, Repeat, Send, Trash2, X,
 } from "lucide-react";
 import type { TaskDetail } from "@/lib/tasks";
 import { PRIORITIES, PRIORITY_META, formatBytes, type Priority } from "@/lib/task-meta";
@@ -19,6 +19,8 @@ import { DoneCheck, PriorityIcon, StatusDot, type MemberLite, type StatusLite } 
 import { SelectMenu } from "@/components/popover";
 import { AssigneeMenu } from "./assignee-menu";
 import { FileDrop } from "./file-drop";
+import { RepeatsModal } from "./repeats-modal";
+import { formatDay } from "./repeat-fields";
 
 const noop = () => () => {};
 
@@ -39,7 +41,12 @@ export function TaskDrawer({ detail, statuses, members, meId, basePath, personal
 
   useEffect(() => {
     if (!detail) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) && close();
+    const onKey = (e: KeyboardEvent) =>
+      e.key === "Escape" &&
+      !(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) &&
+      // A modal on top (e.g. Save as template) closes first.
+      !document.querySelector('[role="dialog"][aria-modal="true"]') &&
+      close();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
@@ -75,6 +82,7 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
   const [description, setDescription] = useState(detail.description);
   const [tab, setTab] = useState<"comments" | "history">("comments");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [templating, setTemplating] = useState<"draft" | "repeats" | false>(false);
   const status = statuses.find((s) => s.id === detail.statusId);
   const done = Boolean(status?.isDone);
   const taskFiles = detail.attachments.filter((a) => !a.commentId);
@@ -155,6 +163,18 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
               <AssigneeMenu members={members} value={detail.assigneeIds} onChange={(ids) => save({ assigneeIds: ids })} />
             </Prop>
           )}
+          {detail.repeat && (
+            <Prop label="Repeats">
+              <button type="button" onClick={() => setTemplating("repeats")} className="flex cursor-pointer items-center gap-1.5 rounded-lg text-left text-violet-200 hover:text-white">
+                <Repeat size={13} />
+                <span>
+                  {detail.repeat.summary.charAt(0).toUpperCase() + detail.repeat.summary.slice(1)}
+                  {detail.repeat.endDate && `, until ${formatDay(detail.repeat.endDate)}`}
+                  {detail.repeat.paused && <span className="text-zinc-500"> (paused)</span>}
+                </span>
+              </button>
+            </Prop>
+          )}
           <Prop label="Created">
             <span className="text-zinc-400">
               {detail.createdBy ? `${detail.createdBy.name}, ` : ""}{ago(detail.createdAt)}
@@ -217,7 +237,14 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
 
       {/* Footer */}
       <div className="flex items-center justify-between border-t border-white/[0.06] px-6 py-3 text-xs text-zinc-500">
-        <span className="flex items-center gap-1"><Clock size={12} /> Updated {ago(detail.updatedAt)}</span>
+        <span className="flex items-center gap-3">
+          <span className="flex items-center gap-1"><Clock size={12} /> Updated {ago(detail.updatedAt)}</span>
+          {!confirmDelete && (
+            <button type="button" onClick={() => setTemplating("draft")} className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 hover:bg-white/5 hover:text-zinc-200">
+              <LayoutTemplate size={13} /> Save as template
+            </button>
+          )}
+        </span>
         {detail.canDelete && (
           <AnimatePresence mode="wait" initial={false}>
             {confirmDelete ? (
@@ -236,6 +263,19 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
           </AnimatePresence>
         )}
       </div>
+      <RepeatsModal
+        open={templating !== false}
+        onClose={() => setTemplating(false)}
+        projectId={detail.projectId}
+        statuses={statuses}
+        members={members}
+        personal={personal}
+        draft={
+          templating === "draft"
+            ? { name: detail.title, title: detail.title, description: detail.description, priority: detail.priority, statusId: detail.statusId, assigneeIds: detail.assigneeIds }
+            : null
+        }
+      />
     </>
   );
 }
