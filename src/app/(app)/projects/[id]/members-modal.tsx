@@ -28,7 +28,7 @@ export function MembersButton({
           <span className="flex -space-x-2">
             {members.slice(0, 5).map((m, i) => (
               <motion.span key={m.id} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 + i * 0.05 }}>
-                <Avatar name={m.name} size={26} />
+                <Avatar name={m.name} userId={m.id} size={26} />
               </motion.span>
             ))}
           </span>
@@ -67,7 +67,7 @@ function MembersList({ projectId, members, candidates, canManage, meId }: { proj
               exit={{ opacity: 0, x: 16, height: 0 }}
               className="group flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/[0.04]"
             >
-              <Avatar name={m.name} size={34} />
+              <Avatar name={m.name} userId={m.id} size={34} />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 truncate text-sm">
                   {m.name}

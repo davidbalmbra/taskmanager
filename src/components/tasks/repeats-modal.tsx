@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, CalendarClock, LayoutTemplate, Pause, Pencil, Play, Plus, Repeat, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarClock, Hourglass, LayoutTemplate, Pause, Pencil, Play, Plus, Repeat, Trash2 } from "lucide-react";
 import {
   createTemplateAction,
   deleteRecurrenceAction,
@@ -38,7 +38,7 @@ type Props = {
 type View = { kind: "list" } | { kind: "repeat"; item: RepeatInfo } | { kind: "template"; item: Partial<TemplateInfo> };
 
 export function RepeatsModal(props: Props) {
-  const title = props.draft ? "Save as template" : "Repeating tasks & templates";
+  const title = props.draft ? "Save as template" : props.tab === "templates" ? "Templates" : "Repeating tasks";
   return (
     <Modal open={props.open} onClose={props.onClose} title={title}>
       {props.open && <Manager {...props} />}
@@ -46,8 +46,10 @@ export function RepeatsModal(props: Props) {
   );
 }
 
-function Manager({ onClose, projectId, statuses, members, personal, tab: initialTab = "repeats", draft }: Props) {
-  const [tab, setTab] = useState<"repeats" | "templates">(draft ? "templates" : initialTab);
+function Manager({ onClose, projectId, statuses, members, personal, tab: initialTab, draft }: Props) {
+  // Opened from one toolbar icon: show just that list.
+  const single = initialTab != null;
+  const [tab, setTab] = useState<"repeats" | "templates">(draft ? "templates" : (initialTab ?? "repeats"));
   const [view, setView] = useState<View>(draft ? { kind: "template", item: draft } : { kind: "list" });
   const [data, setData] = useState<{ repeats: RepeatInfo[]; templates: TemplateInfo[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +82,7 @@ function Manager({ onClose, projectId, statuses, members, personal, tab: initial
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1" role="tablist">
+      <div className={cn("grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1", single && "hidden")} role="tablist">
         {(["repeats", "templates"] as const).map((t) => (
           <button
             key={t}
@@ -123,6 +125,7 @@ function Manager({ onClose, projectId, statuses, members, personal, tab: initial
                           {r.paused ? "Paused" : r.next ? `Next ${r.next === localToday() ? "today" : formatDay(r.next)}` : "Finished"}
                           {r.endDate && !r.paused && r.next ? `, ends ${formatDay(r.endDate)}` : ""}
                         </span>
+                        {r.waitForDone && <span className="flex items-center gap-1"><Hourglass size={12} /> Waits until done</span>}
                         {status(r.statusId) && <span className="flex items-center gap-1"><StatusDot c={status(r.statusId)!.color} size={8} /> {status(r.statusId)!.name}</span>}
                       </p>
                     </div>
@@ -265,7 +268,7 @@ function RepeatEditor({ item, statuses, members, personal, onDone }: { item: Rep
   const [statusId, setStatusId] = useState(defaultStatus(statuses, item.statusId));
   const [priority, setPriority] = useState(item.priority as Priority);
   const [assignees, setAssignees] = useState(item.assigneeIds);
-  const [schedule, setSchedule] = useState<RepeatValue>({ days: item.days, startDate: item.startDate, endDate: item.endDate });
+  const [schedule, setSchedule] = useState<RepeatValue>({ days: item.days, startDate: item.startDate, endDate: item.endDate, waitForDone: item.waitForDone });
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (

@@ -1,16 +1,22 @@
 import { notFound } from "next/navigation";
 import { Lock, UserRound } from "lucide-react";
-import { requireUser } from "@/lib/auth";
+import { getCurrentUser, requireUser } from "@/lib/auth";
+import type { Metadata } from "next";
 import { listProjectMembers } from "@/lib/access";
 import { getPersonalProjectId } from "@/lib/personal";
-import { getTaskDetail, listProjectTasks, listStatuses } from "@/lib/tasks";
+import { getTaskDetail, getTaskForUser, listProjectTasks, listStatuses } from "@/lib/tasks";
 import { isUuid } from "@/lib/ids";
 import { FadeIn } from "@/components/motion";
 import { TaskBoard } from "@/components/tasks/task-board";
 import { boardFilters } from "@/lib/prefs";
 import { TaskDrawer } from "@/components/tasks/task-drawer";
 
-export const metadata = { title: "Personal tasks" };
+export async function generateMetadata(props: PageProps<"/personal/[[...task]]">): Promise<Metadata> {
+  const user = await getCurrentUser();
+  const { task } = await props.params;
+  const t = user && task?.length === 1 && isUuid(task[0]) ? getTaskForUser(user, task[0]) : null;
+  return { title: t && user && t.projectId === getPersonalProjectId(user.id) ? `Personal tasks · ${t.title}` : "Personal tasks" };
+}
 
 export default async function PersonalPage(props: PageProps<"/personal/[[...task]]">) {
   const user = await requireUser();

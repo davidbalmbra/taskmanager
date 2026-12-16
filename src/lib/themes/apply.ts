@@ -1,6 +1,6 @@
 "use client";
 
-import { themeCss, type Theme } from "./types";
+import { faviconHref, themeCss, type Theme } from "./types";
 
 /**
  * Swap the live theme in the browser straight away, with a circular reveal from
@@ -9,6 +9,7 @@ import { themeCss, type Theme } from "./types";
 export function applyThemeInstantly(theme: Theme, origin?: { x: number; y: number }) {
   const el = document.getElementById("tm-theme");
   if (!el) return;
+  document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"]').forEach((l) => (l.href = faviconHref(theme)));
   const swap = () => {
     el.textContent = themeCss(theme);
     document.documentElement.dataset.theme = theme.id;

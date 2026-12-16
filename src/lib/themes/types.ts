@@ -48,3 +48,22 @@ export function themeCss(t: Theme) {
   if (c.danger) vars.push(`--color-red-300:${c.danger}`);
   return `:root{${vars.join(";")}}`;
 }
+
+/** The favicon URL for a theme. The version changes when its colours do, so browsers refetch. */
+export function faviconHref(t: Theme) {
+  const key = [t.colors.accent["500"], t.colors.accent2["500"], t.colors.onAccent].join("");
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
+  return `/favicon/${t.id}?v=${(h >>> 0).toString(36)}`;
+}
+
+/** The app mark (a ticked square on the theme's accent gradient) as an SVG favicon. */
+export function faviconSvg(t: Theme) {
+  const c = t.colors;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c.accent["500"]}"/><stop offset="1" stop-color="${c.accent2["500"]}"/></linearGradient></defs>
+<rect width="64" height="64" rx="16" fill="url(#g)"/>
+<g transform="translate(12 12) scale(1.6667)" fill="none" stroke="${c.onAccent}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344"/><path d="m9 11 3 3L22 4"/>
+</g></svg>`;
+}

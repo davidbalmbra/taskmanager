@@ -1,10 +1,10 @@
 import "server-only";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "./db";
 import type { SessionUser } from "./auth";
 import { canManageProject, canSeeProject, listProjectMembers, personalOwner } from "./access";
-import { listStatuses } from "./tasks";
+import { listStatuses, logActivity } from "./tasks";
 import { createTask } from "./task-ops";
 import { publish } from "./realtime";
 import { localNow, weekday } from "./email/notify";
@@ -29,6 +29,8 @@ export const recurrenceSchema = z
     days: z.array(z.number().int().min(0).max(6)).min(1, "Pick at least one day of the week").max(7),
     startDate: day,
     endDate: day.nullable().default(null),
+    /** Skip a day's copy while the previous one is still open. */
+    waitForDone: z.boolean().default(false),
   })
   .refine((r) => !r.endDate || r.endDate >= r.startDate, { message: "The end date must be on or after the start date", path: ["endDate"] });
 
@@ -71,6 +73,7 @@ export function listRecurrences(user: SessionUser, projectId: string): RepeatInf
         startDate: r.startDate,
         endDate: r.endDate,
         paused: r.paused,
+        waitForDone: r.waitForDone,
         createdById: r.createdById,
         summary: describeDays(days),
         // Today's task may already exist; the next one to come is after that.
@@ -99,6 +102,7 @@ function clean(projectId: string, input: z.output<typeof recurrenceSchema>) {
     days: JSON.stringify([...new Set(input.days)].sort()),
     startDate: input.startDate,
     endDate: input.endDate,
+    waitForDone: input.waitForDone,
   };
 }
 
@@ -161,6 +165,28 @@ export function runRecurrence(id: string, date: string, announceAs?: SessionUser
     db.select().from(schema.users).where(and(eq(schema.users.role, "admin"), eq(schema.users.active, true))).orderBy(asc(schema.users.id)).get();
   if (!by) return null;
   const actor: SessionUser = { id: by.id, email: by.email, name: by.name, role: by.role };
+
+  // "Wait until done": while the last copy is open, skip this day and note it on that task.
+  if (r.waitForDone) {
+    const doneIds = new Set(listStatuses().filter((s) => s.isDone).map((s) => s.id));
+    const last = db
+      .select({ id: schema.tasks.id, statusId: schema.tasks.statusId, dueDate: schema.tasks.dueDate })
+      .from(schema.tasks)
+      .where(eq(schema.tasks.recurrenceId, id))
+      .orderBy(desc(schema.tasks.dueDate))
+      .get();
+    if (last && last.dueDate && last.dueDate < date && !doneIds.has(last.statusId ?? -1)) {
+      const claimedWait = db
+        .update(schema.recurrences)
+        .set({ lastRunDate: date })
+        .where(and(eq(schema.recurrences.id, id), sql`(${schema.recurrences.lastRunDate} is null or ${schema.recurrences.lastRunDate} != ${date})`))
+        .run().changes;
+      if (claimedWait) {
+        logActivity({ projectId: r.projectId, taskId: last.id, userId: null, type: "repeat.waited", data: { day: date } });
+      }
+      return null;
+    }
+  }
 
   // Claim the day first, so a second tick can't make a duplicate (the unique index backs this up).
   const claimed = db

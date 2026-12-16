@@ -39,7 +39,7 @@ export function FilterMenu({
     { value: "any", label: "Anyone", icon: <Users size={14} className="text-zinc-400" /> },
     { value: "me", label: "Assigned to me", icon: <UserRound size={14} className="text-zinc-400" /> },
     { value: "none", label: "Unassigned", icon: <UserX size={14} className="text-zinc-400" /> },
-    ...members.map((m) => ({ value: String(m.id), label: m.name, icon: <Avatar name={m.name} size={18} /> })),
+    ...members.map((m) => ({ value: String(m.id), label: m.name, icon: <Avatar name={m.name} userId={m.id} size={18} /> })),
   ];
   const priorityOptions: Option<string>[] = [
     { value: "any", label: "Any priority", icon: <Flag size={14} className="text-zinc-400" /> },

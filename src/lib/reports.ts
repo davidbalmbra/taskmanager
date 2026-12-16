@@ -233,6 +233,7 @@ export type ActivityItem = {
   data: Record<string, unknown>;
   at: string;
   actor: string | null;
+  actorId: number | null;
   taskId: string | null;
   taskTitle: string | null;
   projectId: string;
@@ -252,6 +253,7 @@ export function recentActivity(user: SessionUser, limit = 12): ActivityItem[] {
       data: schema.activity.data,
       at: schema.activity.createdAt,
       actor: schema.users.name,
+      actorId: schema.activity.userId,
       taskId: schema.activity.taskId,
       taskTitle: schema.tasks.title,
       projectId: schema.projects.id,
@@ -283,6 +285,7 @@ export function recentActivity(user: SessionUser, limit = 12): ActivityItem[] {
         data,
         at: r.at.toISOString(),
         actor: r.actor,
+        actorId: r.actorId,
         taskId: r.taskId,
         taskTitle: r.taskTitle ?? (typeof data.title === "string" ? data.title : null),
         projectId: r.projectId,

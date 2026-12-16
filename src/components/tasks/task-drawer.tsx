@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore, useTransition } from "react"
 import { createPortal, flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
-  Clock, Download, FileText, History, LayoutTemplate, MessageSquare, Paperclip, Pencil, Repeat, Send, Trash2, X,
+  Clock, Download, FileText, History, Hourglass, LayoutTemplate, MessageSquare, Paperclip, Pencil, Repeat, Send, Trash2, X,
 } from "lucide-react";
 import type { TaskDetail } from "@/lib/tasks";
 import { PRIORITIES, PRIORITY_META, formatBytes, type Priority } from "@/lib/task-meta";
@@ -123,6 +123,13 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
       <div className="flex-1 overflow-y-auto px-6 py-5">
         <FormError message={error} />
 
+        {detail.late && detail.dueDate && (
+          <motion.p initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="mb-5 flex items-center gap-2 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+            <Hourglass size={14} className="shrink-0" />
+            {done ? `Late: this wasn't done on ${formatDay(detail.dueDate)}.` : `Late: this was due ${formatDay(detail.dueDate)} and isn't done yet.`}
+          </motion.p>
+        )}
+
         {/* Properties */}
         <motion.div
           className="mb-6 grid grid-cols-[110px_1fr] items-center gap-x-4 gap-y-3 text-sm"
@@ -171,6 +178,7 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
                   {detail.repeat.summary.charAt(0).toUpperCase() + detail.repeat.summary.slice(1)}
                   {detail.repeat.endDate && `, until ${formatDay(detail.repeat.endDate)}`}
                   {detail.repeat.paused && <span className="text-zinc-500"> (paused)</span>}
+                  {detail.repeat.waitForDone && <span className="text-zinc-500">, waits until done</span>}
                 </span>
               </button>
             </Prop>
@@ -227,7 +235,7 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
         <AnimatePresence mode="wait">
           <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
             {tab === "comments" ? (
-              <Comments detail={detail} meName={members.find((m) => m.id === meId)?.name ?? "Me"} run={run} pending={pending} />
+              <Comments detail={detail} meId={meId} meName={members.find((m) => m.id === meId)?.name ?? "Me"} run={run} pending={pending} />
             ) : (
               <Timeline items={detail.activity} />
             )}
@@ -334,7 +342,7 @@ function AttachmentList({ items, onDelete }: { items: Att[]; onDelete: (id: stri
   );
 }
 
-function Comments({ detail, meName, run, pending }: { detail: TaskDetail; meName: string; run: (fn: () => Promise<{ error?: string }>) => void; pending: boolean }) {
+function Comments({ detail, meId, meName, run, pending }: { detail: TaskDetail; meId: number; meName: string; run: (fn: () => Promise<{ error?: string }>) => void; pending: boolean }) {
   const [body, setBody] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [editing, setEditing] = useState<number | null>(null);
@@ -368,7 +376,7 @@ function Comments({ detail, meName, run, pending }: { detail: TaskDetail; meName
         <AnimatePresence initial={false}>
           {detail.comments.map((c) => (
             <motion.li key={c.id} layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -20 }} className="group flex gap-3">
-              <Avatar name={c.userName ?? "Deleted user"} size={30} />
+              <Avatar name={c.userName ?? "Deleted user"} userId={c.userId} size={30} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 text-xs">
                   <span className="font-medium text-zinc-200">{c.userName ?? "Deleted user"}</span>
@@ -413,7 +421,7 @@ function Comments({ detail, meName, run, pending }: { detail: TaskDetail; meName
 
       <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 focus-within:border-violet-400/40">
         <div className="flex gap-3">
-          <Avatar name={meName} size={28} />
+          <Avatar name={meName} userId={meId} size={28} />
           <textarea
             value={body}
             onChange={(e) => setBody(e.target.value)}
@@ -477,7 +485,13 @@ function Timeline({ items }: { items: TaskDetail["activity"] }) {
       {[...items].reverse().map((a, i) => (
         <motion.li key={a.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.03 }} className="relative mb-4 pl-5 text-sm">
           <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full bg-gradient-to-br from-violet-400 to-fuchsia-400 ring-4 ring-zinc-950" />
-          <span className="text-zinc-200">{a.userName ?? "Someone"}</span> <span className="text-zinc-400">{describe(a)}</span>
+          {a.type === "repeat.waited" ? (
+            <span className="text-amber-200/90">Still open on {formatDay(String((a.data as { day?: string }).day ?? ""))}, so no new copy was made that day</span>
+          ) : (
+            <>
+              <span className="text-zinc-200">{a.userName ?? "Someone"}</span> <span className="text-zinc-400">{describe(a)}</span>
+            </>
+          )}
           <div className="text-xs text-zinc-600">{ago(a.createdAt)}</div>
         </motion.li>
       ))}

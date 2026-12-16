@@ -48,7 +48,7 @@ export function ActivityFeed({ items }: { items: ActivityItem[] }) {
           const href = a.taskId && a.type !== "task.deleted" ? (a.personal ? `/personal/${a.taskId}` : `/projects/${a.projectId}/${a.taskId}`) : null;
           const body = (
             <>
-              <Avatar name={a.actor ?? "?"} size={26} />
+              <Avatar name={a.actor ?? "?"} userId={a.actorId} size={26} />
               <div className="min-w-0 flex-1 text-sm leading-snug">
                 <p className="text-zinc-400">
                   <b className="font-medium text-zinc-100">{a.actor?.split(" ")[0] ?? "Someone"}</b> {verb(a)}{" "}

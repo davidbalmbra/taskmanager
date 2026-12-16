@@ -55,6 +55,7 @@ export type RepeatInfo = {
   startDate: string;
   endDate: string | null;
   paused: boolean;
+  waitForDone: boolean;
   createdById: number | null;
   summary: string;
   next: string | null;

@@ -159,7 +159,7 @@ export function ReportsView({ data }: { data: ReportData }) {
               {data.workload.map((w, i) => (
                 <BarRow
                   key={w.userId ?? "none"}
-                  icon={w.userId === null ? <span className="flex h-5 w-5 items-center justify-center rounded-full border border-dashed border-white/20 text-zinc-500"><UserRound size={10} /></span> : <Avatar name={w.name} size={20} />}
+                  icon={w.userId === null ? <span className="flex h-5 w-5 items-center justify-center rounded-full border border-dashed border-white/20 text-zinc-500"><UserRound size={10} /></span> : <Avatar name={w.name} userId={w.userId} size={20} />}
                   label={w.name}
                   value={w.open}
                   max={maxLoad}

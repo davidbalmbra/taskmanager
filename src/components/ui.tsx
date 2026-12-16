@@ -74,26 +74,4 @@ export function Badge({ children, className }: { children: ReactNode; className?
   );
 }
 
-export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join("");
-  const hue = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
-  return (
-    <span
-      className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-on-accent ring-2 ring-zinc-950"
-      style={{
-        width: size,
-        height: size,
-        fontSize: size * 0.38,
-        background: `linear-gradient(135deg, hsl(${hue} 80% 60%), hsl(${(hue + 50) % 360} 80% 55%))`,
-      }}
-      title={name}
-    >
-      {initials || "?"}
-    </span>
-  );
-}
+export { Avatar } from "./avatar";

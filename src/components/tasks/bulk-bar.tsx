@@ -200,7 +200,7 @@ function AssigneeButton({ members, counts, total, busy, onChange }: { members: M
                 onClick={() => onChange(all ? { removeAssignee: m.id } : { addAssignee: m.id })}
                 className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm text-zinc-300 outline-none transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:bg-white/[0.08]"
               >
-                <Avatar name={m.name} size={22} />
+                <Avatar name={m.name} userId={m.id} size={22} />
                 <span className="min-w-0 flex-1 truncate">{m.name}</span>
                 {n > 0 && !all && <span className="text-[11px] tabular-nums text-zinc-500">{n}/{total}</span>}
                 <span className={cn("flex h-4 w-4 items-center justify-center rounded border", all ? "border-violet-400 bg-violet-500 text-on-accent" : n > 0 ? "border-violet-400/60" : "border-white/20")}>

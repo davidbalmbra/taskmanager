@@ -59,7 +59,7 @@ export function AvatarStack({ ids, members, size = 24, max = 3 }: { ids: number[
   if (!people.length) return null;
   return (
     <span className="flex -space-x-1.5">
-      {people.slice(0, max).map((p) => <Avatar key={p.id} name={p.name} size={size} />)}
+      {people.slice(0, max).map((p) => <Avatar key={p.id} name={p.name} userId={p.id} size={size} />)}
       {people.length > max && (
         <span className="flex items-center justify-center rounded-full bg-zinc-800 text-[10px] text-zinc-300 ring-2 ring-zinc-950" style={{ width: size, height: size }}>
           +{people.length - max}

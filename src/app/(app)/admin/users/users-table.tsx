@@ -53,7 +53,7 @@ export function UsersTable({ users, meId, emailOn, projects, invites }: { users:
                 transition={{ delay: i * 0.04, type: "spring", stiffness: 260, damping: 24 }}
                 className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-white/[0.03]"
               >
-                <Avatar name={u.name} size={38} />
+                <Avatar name={u.name} userId={u.id} size={38} />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 truncate font-medium">
                     {u.name}

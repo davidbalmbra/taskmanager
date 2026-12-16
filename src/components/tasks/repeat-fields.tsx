@@ -71,7 +71,7 @@ export function DayPicker({ value, onChange, label = "Repeat on" }: { value: num
   );
 }
 
-export type RepeatValue = { days: number[]; startDate: string; endDate: string | null };
+export type RepeatValue = { days: number[]; startDate: string; endDate: string | null; waitForDone: boolean };
 
 /** Weekdays plus a start and an optional end date, with a plain summary underneath. */
 export function RepeatFields({ value, onChange, idPrefix }: { value: RepeatValue; onChange: (v: RepeatValue) => void; idPrefix: string }) {
@@ -105,6 +105,18 @@ export function RepeatFields({ value, onChange, idPrefix }: { value: RepeatValue
         </div>
       </div>
       <p className={cn("text-xs", days.length === 0 || badRange ? "text-amber-300/90" : "text-zinc-500")}>{summary}</p>
+      <label className="flex cursor-pointer items-start gap-2.5 border-t border-white/[0.06] pt-3 text-sm">
+        <input
+          type="checkbox"
+          checked={value.waitForDone}
+          onChange={(e) => onChange({ ...value, waitForDone: e.target.checked })}
+          className="mt-0.5 h-4 w-4 cursor-pointer accent-violet-500"
+        />
+        <span>
+          Don&rsquo;t make a new one while the last one is still open
+          <span className="block text-xs text-zinc-500">If it isn&rsquo;t done on its day, it carries over instead of piling up, and it&rsquo;s flagged as late.</span>
+        </span>
+      </label>
     </div>
   );
 }

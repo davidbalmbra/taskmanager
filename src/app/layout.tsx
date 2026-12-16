@@ -4,7 +4,8 @@ import { MotionConfig } from "motion/react";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth";
 import { themeForUser } from "@/lib/themes";
-import { themeCss } from "@/lib/themes/types";
+import { faviconHref, themeCss } from "@/lib/themes/types";
+import { getSetting } from "@/lib/settings";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -12,10 +13,16 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 // Everything reads live state (setup, sessions) from SQLite, so never prerender.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Taskmanager",
-  description: "Tasks and projects for the team",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const name = getSetting("app.name") || "Taskmanager";
+  const theme = themeForUser(await getCurrentUser());
+  return {
+    // Pages add their own part after the app name: "Acme · Website · Fix footer".
+    title: { default: name, template: `${name} · %s` },
+    description: "Tasks and projects for the team",
+    icons: { icon: { url: faviconHref(theme), type: "image/svg+xml" } },
+  };
+}
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const theme = themeForUser(await getCurrentUser());

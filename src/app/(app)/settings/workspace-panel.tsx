@@ -9,10 +9,10 @@ import { Section, SavedNote } from "./section";
 export function WorkspacePanel({ appName }: { appName: string }) {
   const [state, onSubmit, pending] = useFormAction(updateWorkspaceAction);
   return (
-    <Section title="Workspace" text="Shown in the sidebar, on the sign-in page and in emails.">
+    <Section title="Application" text="The name is shown in the sidebar, in the browser tab, on the sign-in page and in emails.">
       <form onSubmit={onSubmit} className="max-w-md space-y-4">
         <div>
-          <Label htmlFor="appName">Workspace name</Label>
+          <Label htmlFor="appName">Application name</Label>
           <Input id="appName" name="appName" defaultValue={appName} required maxLength={60} />
         </div>
         <FormError message={state?.error} />

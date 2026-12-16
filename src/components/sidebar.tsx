@@ -183,7 +183,7 @@ function SidebarBody({ user, appName, projects, counts, pillId }: SidebarProps &
       )}
 
       <div className="mt-auto flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] p-3">
-        <Avatar name={user.name} size={34} />
+        <Avatar name={user.name} userId={user.id} size={34} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{user.name}</p>
           <p className="truncate text-xs text-zinc-500">{user.role === "admin" ? "Admin" : "Member"}</p>

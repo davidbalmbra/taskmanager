@@ -138,7 +138,7 @@ function List({ members, value, onPick }: { members: MemberLite[]; value: number
               on ? "text-white" : "text-zinc-300",
             )}
           >
-            <Avatar name={m.name} size={24} />
+            <Avatar name={m.name} userId={m.id} size={24} />
             <span className="min-w-0 flex-1 truncate">{m.name}</span>
             <motion.span initial={false} animate={{ scale: on ? 1 : 0, opacity: on ? 1 : 0 }}>
               <Check size={14} className="text-violet-300" />

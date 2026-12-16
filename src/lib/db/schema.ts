@@ -33,6 +33,8 @@ export const users = sqliteTable("users", {
   notifyPrefs: text("notify_prefs"),
   /** JSON of per-user UI preferences, such as saved task filters (src/lib/prefs.ts). */
   prefs: text("prefs"),
+  /** Profile photo file in /data/avatars (a random name, so it changes on each upload); null shows initials. */
+  avatar: text("avatar"),
   createdAt: createdAt(),
   lastLoginAt: integer("last_login_at", { mode: "timestamp" }),
 });
@@ -211,6 +213,8 @@ export const recurrences = sqliteTable(
     startDate: text("start_date").notNull(), // YYYY-MM-DD
     endDate: text("end_date"), // YYYY-MM-DD, inclusive; null = no end
     paused: integer("paused", { mode: "boolean" }).notNull().default(false),
+    /** Don't make a new copy while the last one is still open. */
+    waitForDone: integer("wait_for_done", { mode: "boolean" }).notNull().default(false),
     /** The last day a task was made, so each day runs once. */
     lastRunDate: text("last_run_date"),
     createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),

@@ -12,3 +12,4 @@ export const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
 export function ensureDataDirs() {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
+export const AVATARS_DIR = path.join(DATA_DIR, "avatars");

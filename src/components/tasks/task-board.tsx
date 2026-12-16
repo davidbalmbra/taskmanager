@@ -4,7 +4,7 @@ import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { LIVE_EVENT } from "@/components/live-updates";
 import { useRouter } from "next/navigation";
-import { Check, ChevronRight, ListTodo, Minus, MessageSquare, Paperclip, Plus, Repeat, Search, X } from "lucide-react";
+import { Check, ChevronRight, ListTodo, Minus, MessageSquare, Paperclip, LayoutTemplate, Plus, Repeat, Search, X } from "lucide-react";
 import type { TaskListItem } from "@/lib/tasks";
 import { PRIORITIES, PRIORITY_META, type Priority } from "@/lib/task-meta";
 import { bulkDeleteTasksAction, bulkUpdateTasksAction, createTaskAction, toggleTaskDoneAction, updateTaskAction } from "@/app/actions/tasks";
@@ -64,7 +64,7 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
   };
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
   const [creating, setCreating] = useState<number | null | false>(false);
-  const [managing, setManaging] = useState(false);
+  const [managing, setManaging] = useState<"repeats" | "templates" | false>(false);
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     if (!notice) return;
@@ -222,8 +222,11 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
             <X size={14} />
           </Button>
         )}
-        <Button variant="ghost" onClick={() => setManaging(true)} title="Repeating tasks and templates" aria-label="Repeating tasks and templates">
-          <Repeat size={16} /> <span className="hidden sm:inline">Repeats</span>
+        <Button variant="ghost" className="px-3" onClick={() => setManaging("repeats")} title="Repeating tasks" aria-label="Repeating tasks">
+          <Repeat size={16} />
+        </Button>
+        <Button variant="ghost" className="px-3" onClick={() => setManaging("templates")} title="Templates" aria-label="Templates">
+          <LayoutTemplate size={16} />
         </Button>
         <Button onClick={() => setCreating(null)}>
           <Plus size={16} /> New task
@@ -374,7 +377,7 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
         onCreated={(id) => open(id)}
         onRepeatSaved={setNotice}
       />
-      <RepeatsModal open={managing} onClose={() => setManaging(false)} projectId={projectId} statuses={statuses} members={members} personal={personal} />
+      <RepeatsModal open={managing !== false} tab={managing || undefined} onClose={() => setManaging(false)} projectId={projectId} statuses={statuses} members={members} personal={personal} />
     </div>
   );
 }
@@ -452,6 +455,11 @@ function TaskRow({
         {task.commentCount > 0 && <span className="flex items-center gap-1"><MessageSquare size={12} /> {task.commentCount}</span>}
         {task.attachmentCount > 0 && <span className="flex items-center gap-1"><Paperclip size={12} /> {task.attachmentCount}</span>}
       </span>
+      {task.late && (
+        <span title={done ? "Done after its day" : "Not done on its day"} className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+          Late
+        </span>
+      )}
       {task.repeats && <span title="Repeating task" aria-label="Repeating task" className="flex shrink-0 text-violet-300/80"><Repeat size={13} /></span>}
       <DueChip due={task.dueDate} done={done} />
       {onAssignees && <span className="shrink-0" onClick={(e) => e.stopPropagation()}><AssigneeMenu variant="compact" members={members} value={task.assigneeIds} onChange={onAssignees} /></span>}

@@ -23,14 +23,18 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
   const user = await requireUser();
   const { tab: tabPath } = await props.params;
   const { tab: legacyTab } = await props.searchParams;
-  const tabs = ["appearance", "account", "claude", ...(user.role === "admin" ? ["workspace", "statuses", "email"] : [])];
-  const tab = tabPath?.[0];
-  // /settings and old ?tab= links land on a real tab URL.
-  if (!tab || tabPath.length > 1 || !tabs.includes(tab)) {
-    redirect(`/settings/${typeof legacyTab === "string" && tabs.includes(legacyTab) ? legacyTab : "appearance"}`);
+  const admin = user.role === "admin";
+  const tabs = [...(admin ? ["application"] : []), "appearance", "account", "claude", ...(admin ? ["statuses", "email"] : [])];
+  // The Application tab used to be called Workspace.
+  const rename = (t: unknown) => (t === "workspace" ? "application" : t);
+  const tab = rename(tabPath?.[0]) as string | undefined;
+  // /settings and old ?tab= or /settings/workspace links land on a real tab URL.
+  if (!tab || !tabPath || tabPath.length > 1 || !tabs.includes(tab) || tabPath[0] !== tab) {
+    const legacy = rename(legacyTab);
+    redirect(`/settings/${tab && tabs.includes(tab) ? tab : typeof legacy === "string" && tabs.includes(legacy) ? legacy : tabs[0]}`);
   }
   const me = getDb()
-    .select({ name: schema.users.name, email: schema.users.email, theme: schema.users.theme, notifyPrefs: schema.users.notifyPrefs })
+    .select({ id: schema.users.id, name: schema.users.name, email: schema.users.email, theme: schema.users.theme, notifyPrefs: schema.users.notifyPrefs })
     .from(schema.users)
     .where(eq(schema.users.id, user.id))
     .get()!;
@@ -81,12 +85,12 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader title="Settings" subtitle={isAdmin ? "Workspace, appearance, your account and Claude." : "Appearance, your account and Claude."} />
+      <PageHeader title="Settings" subtitle={isAdmin ? "The application, appearance, your account and Claude." : "Appearance, your account and Claude."} />
       <SettingsView
         initialTab={tab}
         isAdmin={isAdmin}
         appName={getSetting("app.name")}
-        me={{ name: me.name, email: me.email, theme: me.theme }}
+        me={{ id: me.id, name: me.name, email: me.email, theme: me.theme }}
         themes={listThemes()}
         defaultThemeId={workspaceTheme().id}
         allowUserThemes={getSetting("appearance.allowUserThemes")}

@@ -1,5 +1,6 @@
 import "server-only";
 import { describeDays } from "./recurring-shared";
+import { localNow } from "./email/notify";
 import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import { canManageProject, canSeeProject, visibleProjectIds } from "./access";
@@ -39,7 +40,16 @@ export type TaskListItem = {
   attachmentCount: number;
   /** Made by a repeating schedule that still exists. */
   repeats: boolean;
+  /** A repeating task that wasn't done on its day (done later, or still open). */
+  late: boolean;
 };
+
+/** Whether a repeating task missed its day. Dates are in the app's time zone. */
+export function isLate(t: { recurrenceId: string | null; dueDate: string | null; completedAt: Date | null }, today = localNow().date) {
+  if (!t.recurrenceId || !t.dueDate) return false;
+  const doneDay = t.completedAt ? localNow(undefined, t.completedAt).date : today;
+  return doneDay > t.dueDate;
+}
 
 export function listProjectTasks(projectId: string): TaskListItem[] {
   const db = getDb();
@@ -52,6 +62,7 @@ export function listProjectTasks(projectId: string): TaskListItem[] {
   const countBy = (list: { taskId: string }[]) => list.reduce<Record<string, number>>((m, r) => ((m[r.taskId] = (m[r.taskId] ?? 0) + 1), m), {});
   const c = countBy(comments);
   const f = countBy(files);
+  const today = localNow().date;
   return rows.map((t) => ({
     id: t.id,
     title: t.title,
@@ -64,6 +75,7 @@ export function listProjectTasks(projectId: string): TaskListItem[] {
     commentCount: c[t.id] ?? 0,
     attachmentCount: f[t.id] ?? 0,
     repeats: t.recurrenceId != null,
+    late: isLate(t, today),
   }));
 }
 
@@ -111,7 +123,7 @@ export function getTaskDetail(user: SessionUser, taskId: string) {
   const assigneeIds = db.select({ userId: schema.taskAssignees.userId }).from(schema.taskAssignees).where(eq(schema.taskAssignees.taskId, taskId)).all().map((r) => r.userId);
 
   const rec = task.recurrenceId
-    ? db.select({ days: schema.recurrences.days, endDate: schema.recurrences.endDate, paused: schema.recurrences.paused }).from(schema.recurrences).where(eq(schema.recurrences.id, task.recurrenceId)).get()
+    ? db.select({ days: schema.recurrences.days, endDate: schema.recurrences.endDate, paused: schema.recurrences.paused, waitForDone: schema.recurrences.waitForDone }).from(schema.recurrences).where(eq(schema.recurrences.id, task.recurrenceId)).get()
     : undefined;
   let recDays: number[] = [];
   try {
@@ -122,7 +134,8 @@ export function getTaskDetail(user: SessionUser, taskId: string) {
     id: task.id,
     projectId: task.projectId,
     title: task.title,
-    repeat: rec ? { summary: describeDays(recDays), endDate: rec.endDate, paused: rec.paused } : null,
+    repeat: rec ? { summary: describeDays(recDays), endDate: rec.endDate, paused: rec.paused, waitForDone: rec.waitForDone } : null,
+    late: isLate(task),
     description: task.description,
     statusId: task.statusId,
     priority: task.priority,

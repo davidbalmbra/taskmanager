@@ -10,16 +10,17 @@ import { findTheme } from "@/lib/themes";
 import { BUILT_IN_THEMES } from "@/lib/themes/builtin";
 import { themeSchema } from "@/lib/themes/types";
 import type { FormState } from "./auth";
+import { removeAvatar, saveAvatar } from "@/lib/avatars";
 
 const refresh = () => revalidatePath("/", "layout");
 
 export async function updateWorkspaceAction(_: FormState, form: FormData): Promise<FormState> {
   await requireAdmin();
-  const parsed = z.object({ appName: z.string().trim().min(1, "Enter a workspace name").max(60) }).safeParse(Object.fromEntries(form));
+  const parsed = z.object({ appName: z.string().trim().min(1, "Enter an application name").max(60) }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   setSetting("app.name", parsed.data.appName);
   refresh();
-  return { ok: true, message: "Workspace updated." };
+  return { ok: true, message: "Application name saved." };
 }
 
 /** Personal theme. null means "follow the workspace default". */
@@ -107,4 +108,22 @@ export async function changePasswordAction(_: FormState, form: FormData): Promis
   if (!row || !(await verifyPassword(parsed.data.current, row.hash))) return { error: "Current password is incorrect." };
   db.update(schema.users).set({ passwordHash: await hashPassword(parsed.data.password) }).where(eq(schema.users.id, me.id)).run();
   return { ok: true, message: "Password changed." };
+}
+
+/** Upload a profile photo (already cropped and shrunk in the browser). */
+export async function uploadAvatarAction(form: FormData): Promise<{ ok?: boolean; error?: string }> {
+  const me = await requireUser();
+  const file = form.get("photo");
+  if (!(file instanceof File)) return { error: "Choose a picture first." };
+  const r = await saveAvatar(me.id, file);
+  if (r.error) return r;
+  refresh();
+  return { ok: true };
+}
+
+export async function removeAvatarAction(): Promise<{ ok?: boolean }> {
+  const me = await requireUser();
+  removeAvatar(me.id);
+  refresh();
+  return { ok: true };
 }

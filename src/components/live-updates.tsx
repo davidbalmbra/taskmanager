@@ -84,7 +84,7 @@ export function LiveUpdates({ meId }: { meId: number }) {
               }}
               className="pointer-events-auto flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 bg-zinc-900/90 p-3 text-left shadow-2xl shadow-black/40 backdrop-blur-xl"
             >
-              <Avatar name={t.actorName} size={30} />
+              <Avatar name={t.actorName} userId={t.actorId || null} size={30} />
               <span className="min-w-0 flex-1 text-sm">
                 <span className="font-medium text-zinc-100">{t.actorName}</span> <span className="text-zinc-400">{t.text}</span>
               </span>

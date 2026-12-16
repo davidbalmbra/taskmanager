@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
-import { Building2, ListChecks, Mail, Palette, Sparkles, UserRound } from "lucide-react";
+import { AppWindow, ListChecks, Mail, Palette, Sparkles, UserRound } from "lucide-react";
 import type { Status } from "@/lib/db/schema";
 import { StatusesPanel } from "./statuses-panel";
 import type { ThemeWithSource } from "@/lib/themes/types";
@@ -18,7 +18,7 @@ type Props = {
   initialTab?: string;
   isAdmin: boolean;
   appName: string;
-  me: { name: string; email: string; theme: string | null };
+  me: { id: number; name: string; email: string; theme: string | null };
   themes: ThemeWithSource[];
   defaultThemeId: string;
   allowUserThemes: boolean;
@@ -31,18 +31,18 @@ type Props = {
 
 export function SettingsView(props: Props) {
   const tabs = [
+    ...(props.isAdmin ? [{ id: "application", label: "Application", icon: AppWindow }] : []),
     { id: "appearance", label: "Appearance", icon: Palette },
     { id: "account", label: "My account", icon: UserRound },
     { id: "claude", label: "Claude & API", icon: Sparkles },
     ...(props.isAdmin
       ? [
-          { id: "workspace", label: "Workspace", icon: Building2 },
           { id: "statuses", label: "Statuses", icon: ListChecks },
           { id: "email", label: "Email", icon: Mail },
         ]
       : []),
   ];
-  const [tab, setTab] = useState(tabs.some((t) => t.id === props.initialTab) ? props.initialTab! : "appearance");
+  const [tab, setTab] = useState(tabs.some((t) => t.id === props.initialTab) ? props.initialTab! : tabs[0].id);
 
   return (
     <div>
@@ -88,7 +88,7 @@ export function SettingsView(props: Props) {
           )}
           {tab === "account" && <AccountPanel me={props.me} notify={props.notify} />}
           {tab === "claude" && <ClaudePanel {...props.claude} />}
-          {tab === "workspace" && <WorkspacePanel appName={props.appName} />}
+          {tab === "application" && <WorkspacePanel appName={props.appName} />}
           {tab === "statuses" && <StatusesPanel statuses={props.statuses} taskCounts={props.taskCounts} />}
           {tab === "email" && props.email && <EmailPanel {...props.email} />}
         </motion.div>

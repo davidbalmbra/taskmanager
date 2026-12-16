@@ -3,7 +3,6 @@ import { isUuid } from "@/lib/ids";
 import { and, asc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { Archive } from "lucide-react";
-import { requireUser } from "@/lib/auth";
 import { canManageProject, canSeeProject, listProjectMembers } from "@/lib/access";
 import { getDb, schema } from "@/lib/db";
 import { FadeIn } from "@/components/motion";
@@ -11,10 +10,23 @@ import { gradient } from "@/lib/colors";
 import { ProjectIcon } from "@/lib/icons";
 import { ProjectAdminBar } from "../project-admin-bar";
 import { MembersButton } from "../members-modal";
-import { getTaskDetail, listProjectTasks, listStatuses } from "@/lib/tasks";
+import { getTaskDetail, getTaskForUser, listProjectTasks, listStatuses } from "@/lib/tasks";
+import { getCurrentUser, requireUser } from "@/lib/auth";
+import type { Metadata } from "next";
 import { TaskBoard } from "@/components/tasks/task-board";
 import { boardFilters } from "@/lib/prefs";
 import { TaskDrawer } from "@/components/tasks/task-drawer";
+
+/** Tab title: app name (from the layout), then the project, then the open task. */
+export async function generateMetadata(props: PageProps<"/projects/[id]/[[...task]]">): Promise<Metadata> {
+  const user = await getCurrentUser();
+  const { id, task } = await props.params;
+  if (!user || !isUuid(id) || !canSeeProject(user, id)) return {};
+  const project = getDb().select({ name: schema.projects.name }).from(schema.projects).where(eq(schema.projects.id, id)).get();
+  if (!project) return {};
+  const t = task?.length === 1 && isUuid(task[0]) ? getTaskForUser(user, task[0]) : null;
+  return { title: t && t.projectId === id ? `${project.name} · ${t.title}` : project.name };
+}
 
 export default async function ProjectPage(props: PageProps<"/projects/[id]/[[...task]]">) {
   const user = await requireUser();

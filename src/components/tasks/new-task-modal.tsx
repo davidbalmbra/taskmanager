@@ -48,7 +48,7 @@ function NewTaskForm({ onClose, projectId, statuses, members, personal, initialS
   const [dueDate, setDueDate] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [repeat, setRepeat] = useState(false);
-  const [schedule, setSchedule] = useState<RepeatValue>({ days: [1, 2, 3, 4, 5], startDate: localToday(), endDate: null });
+  const [schedule, setSchedule] = useState<RepeatValue>({ days: [1, 2, 3, 4, 5], startDate: localToday(), endDate: null, waitForDone: false });
   const [templates, setTemplates] = useState<TemplateInfo[]>([]);
   const [templateId, setTemplateId] = useState("");
   const [error, setError] = useState<string | null>(null);
