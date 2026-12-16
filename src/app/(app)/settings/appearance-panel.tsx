@@ -14,6 +14,7 @@ import {
   setDefaultThemeAction, setMyThemeAction,
 } from "@/app/actions/settings";
 import { Section } from "./section";
+import { SelectMenu } from "@/components/popover";
 
 type Props = {
   isAdmin: boolean;
@@ -59,13 +60,13 @@ export function AppearancePanel({ isAdmin, themes, myThemeId, defaultThemeId, al
         title="Theme"
         text={
           allowUserThemes
-            ? "Pick a theme for yourself. Admins also choose the workspace default that everyone else sees."
-            : "The workspace uses one theme for everyone."
+            ? "Pick a theme for yourself. Admins also set the default theme, used by anyone who hasn\u2019t picked one."
+            : "Everyone uses the same theme."
         }
         aside={
           allowUserThemes && (
             <Button variant="subtle" disabled={!mine || pending} onClick={(e) => chooseForMe(null, e)}>
-              Follow workspace default
+              Follow default
             </Button>
           )
         }
@@ -90,8 +91,8 @@ export function AppearancePanel({ isAdmin, themes, myThemeId, defaultThemeId, al
                     </Button>
                   )}
                   {isAdmin && (
-                    <Button variant="subtle" className={cn("py-2", !allowUserThemes && "flex-1")} disabled={pending || t.id === def} onClick={(e) => makeDefault(t, e)} title="Make workspace default">
-                      <Crown size={14} /> {!allowUserThemes && (t.id === def ? "Workspace theme" : "Use for everyone")}
+                    <Button variant="subtle" className={cn("py-2", !allowUserThemes && "flex-1")} disabled={pending || t.id === def} onClick={(e) => makeDefault(t, e)} title="Make this the default theme">
+                      <Crown size={14} /> {!allowUserThemes && (t.id === def ? "In use for everyone" : "Use for everyone")}
                     </Button>
                   )}
                   <Button variant="ghost" className="px-2.5 py-2" onClick={() => download(t)} title="Download theme JSON">
@@ -111,18 +112,48 @@ export function AppearancePanel({ isAdmin, themes, myThemeId, defaultThemeId, al
 
       {isAdmin && (
         <>
-          <Section title="Personal themes" text="Let each person choose their own theme. When off, everyone sees the workspace default.">
+          <Section title="Personal themes" text="Let each person choose their own theme. When off, everyone sees the default theme.">
             <Toggle
               checked={allowUserThemes}
               disabled={pending}
               onChange={(v) => start(() => setAllowUserThemesAction(v))}
-              label={allowUserThemes ? "People can choose their own theme" : "Everyone uses the workspace theme"}
+              label={allowUserThemes ? "People can choose their own theme" : "Everyone uses the default theme"}
             />
+            <AnimatePresence initial={false}>
+              {allowUserThemes && (
+                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+                  <div className="mt-5 max-w-sm border-t border-white/[0.06] pt-5">
+                    <p className="mb-2 text-sm font-medium text-zinc-200">Default theme</p>
+                    <SelectMenu
+                      label="Default theme"
+                      value={def}
+                      width={280}
+                      onChange={(id) => {
+                        setDef(id);
+                        if (!mine) applyThemeInstantly(byId(id));
+                        start(() => setDefaultThemeAction(id));
+                      }}
+                      options={themes.map((t) => ({ value: t.id, label: t.name, icon: <Swatch theme={t} /> }))}
+                    />
+                    <p className="mt-2 text-xs text-zinc-500">Used for new people, anyone who picks &ldquo;Follow default&rdquo;, and the sign-in page on browsers that haven&rsquo;t signed in yet.</p>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </Section>
           <InstallTheme />
         </>
       )}
     </>
+  );
+}
+
+function Swatch({ theme }: { theme: Theme }) {
+  return (
+    <span
+      className="inline-block h-3.5 w-3.5 rounded-full ring-1 ring-white/20"
+      style={{ background: `linear-gradient(135deg, ${theme.colors.accent["500"]}, ${theme.colors.accent2["500"]})` }}
+    />
   );
 }
 

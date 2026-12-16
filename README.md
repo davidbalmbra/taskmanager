@@ -13,8 +13,40 @@ name the workspace and create the admin account. After that, everyone lands on t
 sign-in page.
 
 No environment variables are needed. Every setting is stored in the SQLite
-database inside the `/data` volume, along with uploaded files. Back up that volume
-and you've backed up everything.
+database, which lives with uploaded files in a normal folder on your machine:
+
+```
+~/Docker/Volumes/taskmanager/data
+```
+
+Back up that folder and you've backed up everything. Docker creates it on first start.
+
+### Changing the data folder, port or file owner
+
+Copy `.env.example` to `.env` next to `docker-compose.yml` and edit it. Docker Compose
+reads it automatically:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `TM_DATA_DIR` | `${HOME}/Docker/Volumes/taskmanager/data` | Folder holding the database and uploads |
+| `TM_PORT` | `26548` | Port on your machine |
+| `PUID` / `PGID` | `1000` / `1000` | User and group that own the data folder (`id -u`, `id -g`) |
+
+Then run `docker compose up -d` again.
+
+### Moving from the old named volume
+
+Earlier versions kept data in a Docker named volume. To copy it into the folder:
+
+```bash
+docker compose down
+VOL=$(docker volume ls -q | grep 'taskmanager-data$')   # the old volume, e.g. tasksmanager_taskmanager-data
+mkdir -p ~/Docker/Volumes/taskmanager/data
+docker run --rm -v "$VOL":/from -v ~/Docker/Volumes/taskmanager/data:/to alpine cp -a /from/. /to/
+docker compose up -d --build
+```
+
+Once the app works from the folder, you can remove the old volume with `docker volume rm "$VOL"`.
 
 ### Behind a reverse proxy
 
@@ -23,8 +55,8 @@ marked secure over HTTPS (Nginx Proxy Manager, Caddy and Traefik do this by defa
 
 ### Changing the port
 
-The app listens on 26548. To publish it on a different host port, change the left side of
-`ports` in `docker-compose.yml`, for example `"8080:26548"`.
+The app listens on 26548. To publish it on a different port, set `TM_PORT` in `.env`
+(see above), for example `TM_PORT=8080`.
 
 ### Updating
 

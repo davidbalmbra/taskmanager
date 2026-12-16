@@ -7,3 +7,6 @@ data
 Dockerfile
 docker-compose.yml
 .dockerignore
+.env
+.env.*
+!.env.example

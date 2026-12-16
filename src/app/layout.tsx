@@ -3,7 +3,9 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { MotionConfig } from "motion/react";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth";
-import { themeForUser } from "@/lib/themes";
+import { findTheme, themeForUser, workspaceTheme } from "@/lib/themes";
+import { cookies } from "next/headers";
+import { ThemeMemory } from "@/components/theme-memory";
 import { faviconHref, themeCss } from "@/lib/themes/types";
 import { getSetting } from "@/lib/settings";
 
@@ -15,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const name = getSetting("app.name") || "Taskmanager";
-  const theme = themeForUser(await getCurrentUser());
+  const { theme } = await activeTheme();
   return {
     // Pages add their own part after the app name: "Acme · Website · Fix footer".
     title: { default: name, template: `${name} · %s` },
@@ -24,8 +26,16 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+/** Signed in: their theme. Signed out (sign-in page, 404): the theme this browser last used, if personal themes are on. */
+async function activeTheme() {
+  const user = await getCurrentUser();
+  if (user) return { theme: themeForUser(user), user };
+  const remembered = getSetting("appearance.allowUserThemes") ? findTheme((await cookies()).get("tm_theme")?.value) : undefined;
+  return { theme: remembered ?? workspaceTheme(), user };
+}
+
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const theme = themeForUser(await getCurrentUser());
+  const { theme, user } = await activeTheme();
   return (
     <html lang="en" data-theme={theme.id} className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <head>
@@ -33,6 +43,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full font-sans">
         <MotionConfig reducedMotion="user">{children}</MotionConfig>
+        {user && <ThemeMemory themeId={theme.id} />}
       </body>
     </html>
   );

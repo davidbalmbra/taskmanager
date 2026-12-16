@@ -9,6 +9,7 @@ import { faviconHref, themeCss, type Theme } from "./types";
 export function applyThemeInstantly(theme: Theme, origin?: { x: number; y: number }) {
   const el = document.getElementById("tm-theme");
   if (!el) return;
+  rememberTheme(theme.id);
   document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"]').forEach((l) => (l.href = faviconHref(theme)));
   const swap = () => {
     el.textContent = themeCss(theme);
@@ -21,4 +22,10 @@ export function applyThemeInstantly(theme: Theme, origin?: { x: number; y: numbe
   root.style.setProperty("--tm-reveal-x", `${origin?.x ?? window.innerWidth / 2}px`);
   root.style.setProperty("--tm-reveal-y", `${origin?.y ?? window.innerHeight / 2}px`);
   doc.startViewTransition(swap);
+}
+
+/** The sign-in page shows the theme this browser last used. Only a theme id; nothing personal. */
+export const THEME_COOKIE = "tm_theme";
+export function rememberTheme(id: string) {
+  document.cookie = `${THEME_COOKIE}=${encodeURIComponent(id)}; path=/; max-age=31536000; samesite=lax`;
 }

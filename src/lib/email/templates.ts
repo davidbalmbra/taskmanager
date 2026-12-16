@@ -42,7 +42,7 @@ export type TemplateData = {
   assigned: { recipientName: string; actorName: string; task: TaskRef };
   status: { recipientName: string; actorName: string; task: TaskRef; from: string | null; to: string };
   comment: { recipientName: string; actorName: string; task: TaskRef; comment: string; files: number };
-  digest: { recipientName: string; overdue: TaskRef[]; today: TaskRef[]; soon: TaskRef[]; later: TaskRef[]; undated: TaskRef[] };
+  digest: { recipientName: string; missed: TaskRef[]; overdue: TaskRef[]; today: TaskRef[]; soon: TaskRef[]; later: TaskRef[]; undated: TaskRef[] };
   invite: { inviterName: string; email: string; url: string; role: "admin" | "user"; projects: string[]; expiresDays: number };
   reset: { recipientName: string; actorName: string; url: string; expiresHours: number };
   test: { recipientName: string };
@@ -160,7 +160,9 @@ export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K
     }
     case "digest": {
       const d = data as TemplateData["digest"];
+      const missed = d.missed ?? [];
       const groups = [
+        ["Not done yesterday", b.c.danger, missed],
         ["Overdue", b.c.danger, d.overdue],
         ["Due today", b.c.warning, d.today],
         ["Next few days", b.c.secondary, d.soon],
@@ -183,13 +185,20 @@ export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K
               })
               .join("");
       return {
-        subject: d.overdue.length ? `${d.overdue.length} overdue, ${d.today.length} due today` : d.today.length || d.soon.length ? `Your day: ${d.today.length} due today, ${d.soon.length} coming up` : `Your day: ${open}`,
+        subject: missed.length
+          ? `${missed.length} not done yesterday, ${d.today.length} due today`
+          : d.overdue.length ? `${d.overdue.length} overdue, ${d.today.length} due today` : d.today.length || d.soon.length ? `Your day: ${d.today.length} due today, ${d.soon.length} coming up` : `Your day: ${open}`,
         html: layout(b, {
           preheader: `You have ${open}`,
           heading: `Good morning, ${esc(first(d.recipientName))} ☀️`,
           body:
             p(`You have ${open}, with the most pressing first.`) +
-            groups.map(([title, color, list]) => group(title, color, list)).join("") +
+            (missed.length
+              ? `<div style="margin:20px 0 0;padding:4px 16px 12px;border:1px solid ${b.c.danger};border-left-width:4px;border-radius:12px">` +
+                group(groups[0][0], groups[0][1], missed).replace("margin:24px 0 0", "margin:12px 0 4px") +
+                `<p style="margin:10px 0 0;font-size:12px;color:${b.c.muted}">Repeating tasks that weren&rsquo;t finished on their day.</p></div>`
+              : "") +
+            groups.slice(1).map(([title, color, list]) => group(title, color, list)).join("") +
             button(b, `${b.appUrl}/dashboard`, "Open my tasks"),
         }),
         text:
@@ -272,7 +281,8 @@ export function sampleData(appUrl: string, recipientName: string): TemplateData 
     comment: { recipientName, actorName: "Alex Morgan", task: main, comment: "Looks great! Could we try the headline in the brand colour?\nAlso added a darker variant.", files: 1 },
     digest: {
       recipientName,
-      overdue: [task("Fix broken footer links", "urgent", day(-2))],
+      missed: [task("Daily stand-up notes", "high", day(-1))],
+      overdue: [task("Fix broken footer links", "urgent", day(-3))],
       today: [task("Send launch email", "high", day(0), "Marketing"), task("Review SEO report", "medium", day(0))],
       soon: [task("Set up analytics", "low", day(2)), task("Write About page copy", "medium", day(3))],
       later: [task("Plan the spring campaign", "medium", day(12), "Marketing")],

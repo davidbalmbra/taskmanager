@@ -5,10 +5,12 @@ services:
     container_name: taskmanager
     restart: unless-stopped
     ports:
-      - "26548:26548"
+      - "${TM_PORT:-26548}:26548"
+    environment:
+      # Who owns the files in the data folder (see .env.example). Defaults to 1000:1000.
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
     volumes:
-      # Database and uploaded files live here. Back up this volume.
-      - taskmanager-data:/data
-
-volumes:
-  taskmanager-data:
+      # The database and uploaded files live in this folder on your machine. Back it up.
+      # Change it with TM_DATA_DIR in a .env file next to this one (see .env.example).
+      - "${TM_DATA_DIR:-${HOME}/Docker/Volumes/taskmanager/data}:/data"

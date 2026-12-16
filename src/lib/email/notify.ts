@@ -113,12 +113,15 @@ export function digestFor(user: SessionUser, today: string) {
   const refs = listMyTasks(user)
     .map((t) => ({ ...t, url: t.personal ? `${base}/personal/${t.id}` : `${base}/projects/${t.projectId}/${t.id}` }));
   if (!refs.length) return null;
-  const overdue = refs.filter((t) => t.dueDate && t.dueDate < today);
+  // Repeating tasks whose day has passed and are still open: called out on their own at the top.
+  const isMissed = (t: (typeof refs)[number]) => t.repeats && !!t.dueDate && t.dueDate < today;
+  const missed = refs.filter(isMissed);
+  const overdue = refs.filter((t) => t.dueDate && t.dueDate < today && !isMissed(t));
   const dueToday = refs.filter((t) => t.dueDate === today);
   const soon = refs.filter((t) => t.dueDate && t.dueDate > today && t.dueDate <= soonUntil);
   const later = refs.filter((t) => t.dueDate && t.dueDate > soonUntil);
   const undated = refs.filter((t) => !t.dueDate);
-  return { recipientName: user.name, overdue, today: dueToday, soon, later, undated };
+  return { recipientName: user.name, missed, overdue, today: dueToday, soon, later, undated };
 }
 
 /** Sends the digest to everyone who wants it. Called by the scheduler once a day. */

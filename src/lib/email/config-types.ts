@@ -31,7 +31,7 @@ export const TEMPLATE_INFO = {
   assigned: { label: "Task assigned", text: "When someone assigns you a task." },
   status: { label: "Status changed", text: "When a task you're on moves to another status." },
   comment: { label: "New comment", text: "When someone comments on a task you're on." },
-  digest: { label: "Daily digest", text: "A morning summary of all your open tasks, with overdue and soonest first." },
+  digest: { label: "Daily digest", text: "A morning summary of all your open tasks: repeating tasks not done yesterday first, then overdue and soonest." },
 } as const;
 
 /** Account emails. These always go out when email is set up. */

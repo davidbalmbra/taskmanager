@@ -173,6 +173,8 @@ export type MyTask = {
   statusId: number | null;
   priority: TaskListItem["priority"];
   dueDate: string | null;
+  /** Made by a repeating schedule. */
+  repeats: boolean;
 };
 
 const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 } as const;
@@ -199,6 +201,7 @@ export function listMyTasks(user: SessionUser): MyTask[] {
       statusId: schema.tasks.statusId,
       priority: schema.tasks.priority,
       dueDate: schema.tasks.dueDate,
+      recurrenceId: schema.tasks.recurrenceId,
       createdAt: schema.tasks.createdAt,
     })
     .from(schema.tasks)
@@ -227,6 +230,7 @@ export function listMyTasks(user: SessionUser): MyTask[] {
     statusId: t.statusId,
     priority: t.priority,
     dueDate: t.dueDate,
+    repeats: t.recurrenceId != null,
   }));
 }
 
