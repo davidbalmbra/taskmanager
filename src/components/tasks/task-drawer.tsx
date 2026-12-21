@@ -19,6 +19,7 @@ import { DoneCheck, PriorityIcon, StatusDot, type MemberLite, type StatusLite } 
 import { SelectMenu } from "@/components/popover";
 import { AssigneeMenu } from "./assignee-menu";
 import { clipboardFiles } from "./file-drop";
+import { ImageViewer, isViewableImage } from "./image-viewer";
 import { FileDrop } from "./file-drop";
 import { RepeatsModal } from "./repeats-modal";
 import { formatDay } from "./repeat-fields";
@@ -87,6 +88,9 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
   const status = statuses.find((s) => s.id === detail.statusId);
   const done = Boolean(status?.isDone);
   const taskFiles = detail.attachments.filter((a) => !a.commentId);
+  const images = detail.attachments.filter((a) => isViewableImage(a.mimeType));
+  const [viewing, setViewing] = useState<number | null>(null);
+  const openImage = (id: string) => setViewing(images.findIndex((a) => a.id === id));
 
   const save = (patch: Parameters<typeof updateTaskAction>[1]) =>
     start(async () => {
@@ -226,7 +230,7 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
         {/* Attachments */}
         <div className="mb-6">
           <Label>Attachments {taskFiles.length > 0 && `(${taskFiles.length})`}</Label>
-          <AttachmentList items={taskFiles} onDelete={(id) => run(() => deleteAttachmentAction(id))} />
+          <AttachmentList items={taskFiles} onOpen={openImage} onDelete={(id) => run(() => deleteAttachmentAction(id))} />
           <div className="mt-2">
             <FileDrop
               files={[]}
@@ -255,7 +259,7 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
         <AnimatePresence mode="wait">
           <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
             {tab === "comments" ? (
-              <Comments detail={detail} meId={meId} meName={members.find((m) => m.id === meId)?.name ?? "Me"} run={run} pending={pending} />
+              <Comments detail={detail} meId={meId} meName={members.find((m) => m.id === meId)?.name ?? "Me"} run={run} pending={pending} onOpenImage={openImage} />
             ) : (
               <Timeline items={detail.activity} />
             )}
@@ -304,6 +308,7 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
             : null
         }
       />
+      <ImageViewer images={images} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
     </>
   );
 }
@@ -320,13 +325,14 @@ function Prop({ label, children }: { label: string; children: React.ReactNode })
 
 type Att = TaskDetail["attachments"][number];
 
-function AttachmentList({ items, onDelete }: { items: Att[]; onDelete: (id: string) => void }) {
+function AttachmentList({ items, onOpen, onDelete }: { items: Att[]; onOpen: (id: string) => void; onDelete: (id: string) => void }) {
   if (!items.length) return null;
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       <AnimatePresence initial={false}>
         {items.map((a) => {
-          const image = a.mimeType.startsWith("image/") && a.mimeType !== "image/svg+xml";
+          const image = isViewableImage(a.mimeType);
+          const view = image ? (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onOpen(a.id); } : undefined;
           return (
             <motion.div
               key={a.id}
@@ -336,7 +342,7 @@ function AttachmentList({ items, onDelete }: { items: Att[]; onDelete: (id: stri
               exit={{ opacity: 0, scale: 0.9 }}
               className="group flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-2"
             >
-              <a href={`/api/attachments/${a.id}`} target="_blank" rel="noreferrer" className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.06]">
+              <a href={`/api/attachments/${a.id}`} target="_blank" rel="noreferrer" onClick={view} className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.06]">
                 {image ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={`/api/attachments/${a.id}`} alt="" className="h-full w-full object-cover transition-transform group-hover:scale-110" />
@@ -345,12 +351,12 @@ function AttachmentList({ items, onDelete }: { items: Att[]; onDelete: (id: stri
                 )}
               </a>
               <div className="min-w-0 flex-1">
-                <a href={`/api/attachments/${a.id}`} target="_blank" rel="noreferrer" className="block truncate text-sm hover:underline">{a.fileName}</a>
+                <a href={`/api/attachments/${a.id}`} target="_blank" rel="noreferrer" onClick={view} className="block truncate text-sm hover:underline">{a.fileName}</a>
                 <p className="truncate text-xs text-zinc-500">{formatBytes(a.size)}{a.userName ? ` · ${a.userName}` : ""}</p>
               </div>
               <a href={`/api/attachments/${a.id}?download`} className="rounded-lg p-1.5 text-zinc-500 hover:bg-white/5 hover:text-white" title="Download"><Download size={14} /></a>
               {a.canDelete && (
-                <button onClick={() => onDelete(a.id)} className="cursor-pointer rounded-lg p-1.5 text-zinc-600 opacity-0 transition-opacity hover:bg-red-500/10 hover:text-red-300 group-hover:opacity-100" title="Delete file">
+                <button onClick={() => onDelete(a.id)} className="cursor-pointer rounded-lg p-1.5 text-zinc-500 hover:bg-red-500/10 hover:text-red-300" title="Delete file">
                   <Trash2 size={14} />
                 </button>
               )}
@@ -362,7 +368,7 @@ function AttachmentList({ items, onDelete }: { items: Att[]; onDelete: (id: stri
   );
 }
 
-function Comments({ detail, meId, meName, run, pending }: { detail: TaskDetail; meId: number; meName: string; run: (fn: () => Promise<{ error?: string }>) => void; pending: boolean }) {
+function Comments({ detail, meId, meName, run, pending, onOpenImage }: { detail: TaskDetail; meId: number; meName: string; run: (fn: () => Promise<{ error?: string }>) => void; pending: boolean; onOpenImage: (id: string) => void }) {
   const [body, setBody] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [editing, setEditing] = useState<number | null>(null);
@@ -401,7 +407,7 @@ function Comments({ detail, meId, meName, run, pending }: { detail: TaskDetail; 
                 <div className="flex items-center gap-2 text-xs">
                   <span className="font-medium text-zinc-200">{c.userName ?? "Deleted user"}</span>
                   <span className="text-zinc-500">{ago(c.createdAt)}{c.updatedAt && " · edited"}</span>
-                  <span className="ml-auto flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                  <span className="ml-auto flex gap-1">
                     {c.canEdit && <button onClick={() => { setEditing(c.id); setEditText(c.body); }} className="cursor-pointer rounded p-1 text-zinc-500 hover:text-white" title="Edit"><Pencil size={12} /></button>}
                     {c.canDelete && <button onClick={() => run(() => deleteCommentAction(c.id))} className="cursor-pointer rounded p-1 text-zinc-500 hover:text-red-300" title="Delete"><Trash2 size={12} /></button>}
                   </span>
@@ -426,7 +432,17 @@ function Comments({ detail, meId, meName, run, pending }: { detail: TaskDetail; 
                 {detail.attachments.some((a) => a.commentId === c.id) && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {detail.attachments.filter((a) => a.commentId === c.id).map((a) => (
-                      <a key={a.id} href={`/api/attachments/${a.id}`} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-lg border border-white/10 px-2 py-1 text-xs text-zinc-300 hover:border-white/25">
+                      <a
+                        key={a.id}
+                        href={`/api/attachments/${a.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => {
+                          if (!isViewableImage(a.mimeType) || e.metaKey || e.ctrlKey || e.shiftKey) return;
+                          e.preventDefault();
+                          onOpenImage(a.id);
+                        }}
+                        className="flex items-center gap-1.5 rounded-lg border border-white/10 px-2 py-1 text-xs text-zinc-300 hover:border-white/25">
                         <Paperclip size={11} /> {a.fileName} <span className="text-zinc-500">{formatBytes(a.size)}</span>
                       </a>
                     ))}
