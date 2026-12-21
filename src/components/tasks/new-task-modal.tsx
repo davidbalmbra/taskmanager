@@ -14,7 +14,8 @@ import { Toggle } from "@/components/toggle";
 import { FormError, Spinner } from "@/components/motion";
 import { StatusDot, type MemberLite, type StatusLite } from "./bits";
 import { AssigneeMenu } from "./assignee-menu";
-import { FileDrop } from "./file-drop";
+import { FileDrop, clipboardFiles } from "./file-drop";
+import { MAX_UPLOAD_BYTES } from "@/lib/task-meta";
 import { PriorityPicker, RepeatFields, formatDay, localToday, type RepeatValue } from "./repeat-fields";
 
 type Props = {
@@ -53,6 +54,22 @@ function NewTaskForm({ onClose, projectId, statuses, members, personal, initialS
   const [templateId, setTemplateId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+
+  // ⌘V / Ctrl+V anywhere in the form: files and images become attachments.
+  // Plain text is left alone, so it pastes into whichever field has focus as usual.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const pasted = clipboardFiles(e);
+      if (!pasted.length) return;
+      e.preventDefault();
+      if (repeat) return setError("Repeating tasks can't have attachments. Turn off Repeat to attach files.");
+      const tooBig = pasted.filter((f) => f.size > MAX_UPLOAD_BYTES);
+      setError(tooBig.length ? `${tooBig.map((f) => f.name).join(", ")} ${tooBig.length === 1 ? "is" : "are"} over 50 MB.` : null);
+      setFiles((cur) => [...cur, ...pasted.filter((f) => f.size <= MAX_UPLOAD_BYTES)]);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [repeat]);
 
   useEffect(() => {
     let live = true;
@@ -182,7 +199,7 @@ function NewTaskForm({ onClose, projectId, statuses, members, personal, initialS
       {!repeat && (
         <div>
           <Label>Attachments</Label>
-          <FileDrop files={files} onChange={setFiles} compact />
+          <FileDrop files={files} onChange={setFiles} compact pasteHint />
         </div>
       )}
       <FormError message={error} />

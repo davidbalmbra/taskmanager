@@ -6,8 +6,27 @@ import { FileUp, X } from "lucide-react";
 import { formatBytes, MAX_UPLOAD_BYTES } from "@/lib/task-meta";
 import { cn } from "@/components/ui";
 
+/**
+ * Files (or images) on the clipboard in a paste event, or [] when it holds only text.
+ * Screenshots arrive as "image.png", so they get a dated name instead.
+ */
+export function clipboardFiles(e: ClipboardEvent): File[] {
+  const data = e.clipboardData;
+  if (!data) return [];
+  // Some apps (Excel, Word) put a picture of copied text next to the text itself; that counts as text.
+  const fromItems = () =>
+    data.types.includes("text/plain") ? [] : Array.from(data.items ?? []).filter((i) => i.kind === "file").map((i) => i.getAsFile()).filter((f): f is File => !!f);
+  const list = data.files?.length && !(data.types.includes("text/plain") && data.types.includes("text/rtf")) ? Array.from(data.files) : fromItems();
+  const stamp = new Date().toLocaleString("sv-SE").slice(0, 16).replace(" ", " at ").replace(":", ".");
+  return list.map((f, i) => {
+    if (f.name && !/^image\.(png|jpe?g|gif|webp|tiff?)$/i.test(f.name)) return f;
+    const ext = (f.type.split("/")[1] || "png").replace("jpeg", "jpg");
+    return new File([f], `Pasted image ${stamp}${list.length > 1 ? ` (${i + 1})` : ""}.${ext}`, { type: f.type, lastModified: f.lastModified });
+  });
+}
+
 /** Drag-and-drop file chooser. Keeps chosen files in state for the parent to send. */
-export function FileDrop({ files, onChange, compact }: { files: File[]; onChange: (f: File[]) => void; compact?: boolean }) {
+export function FileDrop({ files, onChange, compact, pasteHint }: { files: File[]; onChange: (f: File[]) => void; compact?: boolean; pasteHint?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +54,7 @@ export function FileDrop({ files, onChange, compact }: { files: File[]; onChange
           over ? "border-violet-400 bg-violet-500/10 text-violet-200" : "border-white/15 text-zinc-500 hover:border-white/30 hover:text-zinc-300",
         )}
       >
-        <FileUp size={16} /> {over ? "Drop to attach" : "Drop files or click to attach"}
+        <FileUp size={16} /> {over ? "Drop to attach" : pasteHint ? "Drop, paste (⌘V) or click to attach" : "Drop files or click to attach"}
       </motion.div>
       {error && <p className="mt-1.5 text-xs text-red-300">{error}</p>}
       <AnimatePresence initial={false}>
