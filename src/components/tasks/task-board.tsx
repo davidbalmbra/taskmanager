@@ -374,7 +374,8 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
         members={members}
         personal={personal}
         initialStatusId={creating || defaultId}
-        onCreated={(id) => open(id)}
+        // Stay on the list; the new row glows briefly so it is easy to spot.
+        onCreated={(id) => setFlashes((f) => ({ ...f, [id]: Date.now() }))}
         onRepeatSaved={setNotice}
       />
       <RepeatsModal open={managing !== false} tab={managing || undefined} onClose={() => setManaging(false)} projectId={projectId} statuses={statuses} members={members} personal={personal} />
