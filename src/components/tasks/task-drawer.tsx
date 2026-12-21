@@ -162,41 +162,44 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
           variants={{ hidden: {}, show: { transition: { staggerChildren: 0.04, delayChildren: 0.1 } } }}
         >
           <Prop label="Status">
-            <div className="w-44">
+            <div className="w-64 max-w-full">
               <SelectMenu
                 label="Status"
                 value={detail.statusId ?? -1}
                 onChange={(statusId) => save({ statusId })}
-                className="py-1.5 text-xs"
+                className="h-9"
                 options={statuses.map((s) => ({ value: s.id, label: s.name, icon: <StatusDot c={s.color} /> }))}
               />
             </div>
           </Prop>
           <Prop label="Priority">
-            <div className="w-44">
+            <div className="w-64 max-w-full">
               <SelectMenu
                 label="Priority"
                 value={detail.priority}
                 onChange={(priority) => save({ priority })}
-                className="py-1.5 text-xs"
+                className="h-9"
                 options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_META[p].label, icon: <PriorityIcon p={p} /> }))}
               />
             </div>
           </Prop>
           <Prop label="Due date">
             <div className="flex items-center gap-2">
-              <div className="w-44"><Input type="date" value={detail.dueDate ?? ""} onChange={(e) => save({ dueDate: e.target.value || null })} className="py-1.5 text-xs" aria-label="Due date" /></div>
+              <div className="w-64 max-w-full"><Input type="date" value={detail.dueDate ?? ""} onChange={(e) => save({ dueDate: e.target.value || null })} className="h-9 py-0" aria-label="Due date" /></div>
               {detail.dueDate && <button onClick={() => save({ dueDate: null })} className="cursor-pointer text-xs text-zinc-500 hover:text-white">Clear</button>}
             </div>
           </Prop>
           {!personal && (
             <Prop label="Assignees">
-              <AssigneeMenu members={members} value={detail.assigneeIds} onChange={(ids) => save({ assigneeIds: ids })} />
+              <div className="w-64 max-w-full">
+                <AssigneeMenu members={members} value={detail.assigneeIds} onChange={(ids) => save({ assigneeIds: ids })} className="h-9" />
+              </div>
             </Prop>
           )}
           <Prop label="Requested by">
-            <div className="max-w-sm">
+            <div className="w-64 max-w-full">
               <RequesterPicker
+                className="h-9"
                 value={detail.requesterId}
                 current={detail.requester && { id: detail.requester.id, name: detail.requester.name, email: detail.requester.email, unsubscribed: !!detail.requester.unsubscribedAt }}
                 onChange={(requesterId) => save({ requesterId })}

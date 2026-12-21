@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
-import { cn } from "./ui";
+import { cn, fieldTrigger } from "./ui";
 
 const noop = () => () => {};
 
@@ -207,7 +207,7 @@ export function SelectMenu<T extends string | number>({
         className={cn(
           children
             ? "flex cursor-pointer items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-violet-400/60"
-            : "flex w-full cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-left text-sm text-white outline-none transition-colors hover:border-white/20 focus-visible:border-violet-400/60",
+            : fieldTrigger,
           className,
         )}
       >

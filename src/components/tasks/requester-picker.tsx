@@ -8,17 +8,19 @@ import { Modal } from "@/components/modal";
 import { PopoverPanel, menuKeys, usePopover } from "@/components/popover";
 import { Toggle } from "@/components/toggle";
 import { FormError, Spinner } from "@/components/motion";
-import { Button, Input, Label, cn } from "@/components/ui";
+import { Button, Input, Label, cn, fieldTrigger } from "@/components/ui";
 
 type Props = {
   value: string | null;
   onChange: (id: string | null) => void;
   /** The current requester's details, so the field can show them before the list loads. */
   current?: RequesterLite | null;
+  /** Extra classes for the trigger, e.g. "h-9" in the task drawer. */
+  className?: string;
 };
 
 /** "Requested by": pick someone from the People list, or add a new person from the menu. */
-export function RequesterPicker({ value, onChange, current }: Props) {
+export function RequesterPicker({ value, onChange, current, className }: Props) {
   const pop = usePopover({ width: 300, maxHeight: 360 });
   const [people, setPeople] = useState<RequesterLite[] | null>(null);
   const [query, setQuery] = useState("");
@@ -48,13 +50,11 @@ export function RequesterPicker({ value, onChange, current }: Props) {
           if (!open) setQuery("");
           pop.setOpen((o) => !o);
         }}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-left text-sm outline-none transition-colors hover:border-white/20 focus-visible:border-violet-400/60"
+        className={cn(fieldTrigger, "min-w-0 flex-1", className)}
       >
         <UserRound size={15} className="shrink-0 text-zinc-500" />
         {chosen ? (
-          <span className="min-w-0 flex-1 truncate">
-            <span className="text-white">{chosen.name}</span> <span className="text-zinc-500">{chosen.email}</span>
-          </span>
+          <span className="min-w-0 flex-1 truncate text-white" title={chosen.email}>{chosen.name}</span>
         ) : (
           <span className="flex-1 text-zinc-500">No one</span>
         )}

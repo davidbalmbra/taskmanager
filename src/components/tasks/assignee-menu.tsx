@@ -2,8 +2,8 @@
 
 import { motion } from "motion/react";
 import { useEffect, useRef } from "react";
-import { Check, UserPlus, UserRound } from "lucide-react";
-import { Avatar, cn } from "@/components/ui";
+import { Check, ChevronDown, UserPlus, UserRound } from "lucide-react";
+import { Avatar, cn, fieldTrigger } from "@/components/ui";
 import { PopoverPanel, menuKeys, usePopover } from "@/components/popover";
 import { AvatarStack, type MemberLite } from "./bits";
 
@@ -13,6 +13,8 @@ type Props = {
   onChange: (ids: number[]) => void;
   /** "compact" is the avatar-only trigger used on task rows; "field" shows names, for the drawer and new-task form. */
   variant?: "compact" | "field";
+  /** Extra classes for the field trigger, e.g. "h-9" in the task drawer. */
+  className?: string;
 };
 
 /**
@@ -20,7 +22,7 @@ type Props = {
  * A plain click picks and closes. Holding Shift while clicking keeps the menu open to pick
  * several people; letting go of Shift then closes it.
  */
-export function AssigneeMenu({ members, value, onChange, variant = "field" }: Props) {
+export function AssigneeMenu({ members, value, onChange, variant = "field", className }: Props) {
   const pop = usePopover({ width: 240, align: variant === "compact" ? "end" : "start" });
   const { setTrigger } = pop;
   const multi = useRef(false);
@@ -66,17 +68,14 @@ export function AssigneeMenu({ members, value, onChange, variant = "field" }: Pr
         aria-label={chosen.length ? `Assignees: ${chosen.map((m) => m.name).join(", ")}. Change` : "Assign someone"}
         title={chosen.length ? chosen.map((m) => m.name).join(", ") : "Unassigned"}
         className={cn(
-          "flex cursor-pointer items-center gap-2 rounded-full transition-colors",
-          variant === "compact"
-            ? "p-0.5 hover:bg-white/[0.06]"
-            : "min-h-8 border border-white/10 py-0.5 pl-0.5 pr-3 text-sm hover:border-white/20",
+          variant === "compact" ? "flex cursor-pointer items-center gap-2 rounded-full p-0.5 transition-colors hover:bg-white/[0.06]" : cn(fieldTrigger, "pl-2", className),
         )}
       >
         {chosen.length ? (
           <>
-            <AvatarStack ids={value} members={members} size={variant === "compact" ? 22 : 24} />
+            <AvatarStack ids={value} members={members} size={22} />
             {variant === "field" && (
-              <span className="truncate text-zinc-200">{chosen.length === 1 ? chosen[0].name : `${chosen.length} people`}</span>
+              <span className="min-w-0 flex-1 truncate text-zinc-200">{chosen.length === 1 ? chosen[0].name : `${chosen.length} people`}</span>
             )}
           </>
         ) : (
@@ -84,14 +83,15 @@ export function AssigneeMenu({ members, value, onChange, variant = "field" }: Pr
             <span
               className={cn(
                 "flex items-center justify-center rounded-full border border-dashed border-white/20 text-zinc-500",
-                variant === "compact" ? "h-[22px] w-[22px]" : "h-6 w-6",
+                "h-[22px] w-[22px] shrink-0",
               )}
             >
               {variant === "compact" ? <UserPlus size={11} /> : <UserRound size={12} />}
             </span>
-            {variant === "field" && <span className="text-zinc-500">Unassigned</span>}
+            {variant === "field" && <span className="flex-1 text-zinc-500">Unassigned</span>}
           </>
         )}
+        {variant === "field" && <ChevronDown size={15} className={cn("shrink-0 text-zinc-500 transition-transform", pop.open && "rotate-180")} />}
       </button>
       <PopoverPanel pop={pop} label="Assignees">
         <p className="border-b border-white/[0.06] px-3 py-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
