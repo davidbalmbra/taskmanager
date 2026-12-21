@@ -17,6 +17,7 @@ import { FilterMenu } from "./filter-menu";
 import { Spinner } from "@/components/motion";
 import { DoneCheck, DueChip, PriorityIcon, StatusDot, StatusPill, type MemberLite, type StatusLite } from "./bits";
 import { NewTaskModal } from "./new-task-modal";
+import { clipboardFiles } from "./file-drop";
 import { RepeatsModal } from "./repeats-modal";
 import { AssigneeMenu } from "./assignee-menu";
 
@@ -64,6 +65,24 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
   };
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
   const [creating, setCreating] = useState<number | null | false>(false);
+  // A screenshot or file pasted on the list (or into a quick-add box) opens New task with it attached.
+  const [pasted, setPasted] = useState<{ files: File[]; title: string } | null>(null);
+  const startWithFiles = (files: File[], statusId: number | null, title = "") => {
+    setPasted({ files, title });
+    setCreating(statusId);
+  };
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      // Open dialogs (New task, the task drawer) handle their own pastes.
+      if (e.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+      const files = clipboardFiles(e);
+      if (!files.length) return;
+      e.preventDefault();
+      startWithFiles(files, null);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, []);
   const [managing, setManaging] = useState<"repeats" | "templates" | false>(false);
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
@@ -326,7 +345,7 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
                         </AnimatePresence>
                         {items.length === 0 && <li className="px-4 py-3 text-xs text-zinc-600">{filtersOn ? "No matching tasks" : "Nothing here"}</li>}
                       </ul>
-                      <QuickAdd projectId={projectId} status={status} />
+                      <QuickAdd projectId={projectId} status={status} onPasteFiles={(files, title) => startWithFiles(files, status.id, title)} />
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -368,7 +387,12 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
 
       <NewTaskModal
         open={creating !== false}
-        onClose={() => setCreating(false)}
+        onClose={() => {
+          setCreating(false);
+          setPasted(null);
+        }}
+        initialTitle={pasted?.title}
+        initialFiles={pasted?.files}
         projectId={projectId}
         statuses={statuses}
         members={members}
@@ -482,7 +506,7 @@ function TaskRow({
 }
 
 /** Type a title, press Enter: the task is created in this status and the field clears, ready for the next one. */
-function QuickAdd({ projectId, status }: { projectId: string; status: StatusLite }) {
+function QuickAdd({ projectId, status, onPasteFiles }: { projectId: string; status: StatusLite; onPasteFiles: (files: File[], title: string) => void }) {
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -514,6 +538,13 @@ function QuickAdd({ projectId, status }: { projectId: string; status: StatusLite
           ref={ref}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
+          onPaste={(e) => {
+            const files = clipboardFiles(e.nativeEvent);
+            if (!files.length) return;
+            e.preventDefault();
+            onPasteFiles(files, title.trim());
+            setTitle("");
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) {
               e.preventDefault();

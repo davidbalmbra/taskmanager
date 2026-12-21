@@ -18,6 +18,7 @@ import { FormError, Spinner } from "@/components/motion";
 import { DoneCheck, PriorityIcon, StatusDot, type MemberLite, type StatusLite } from "./bits";
 import { SelectMenu } from "@/components/popover";
 import { AssigneeMenu } from "./assignee-menu";
+import { clipboardFiles } from "./file-drop";
 import { FileDrop } from "./file-drop";
 import { RepeatsModal } from "./repeats-modal";
 import { formatDay } from "./repeat-fields";
@@ -98,6 +99,24 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
       const r = await fn();
       setError(r.error ?? null);
     });
+
+  // Paste a screenshot or file anywhere in the open task (outside the comment box) to attach it.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if (e.defaultPrevented || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      const files = clipboardFiles(e);
+      if (!files.length) return;
+      e.preventDefault();
+      const fd = new FormData();
+      files.forEach((f) => fd.append("files", f));
+      start(async () => {
+        const r = await uploadAttachmentsAction(detail.id, fd);
+        setError(r.error ?? null);
+      });
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [detail.id]);
 
   return (
     <>
@@ -212,6 +231,7 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
             <FileDrop
               files={[]}
               compact
+              pasteHint
               onChange={(fs) => {
                 if (!fs.length) return;
                 const fd = new FormData();
@@ -426,13 +446,19 @@ function Comments({ detail, meId, meName, run, pending }: { detail: TaskDetail; 
             value={body}
             onChange={(e) => setBody(e.target.value)}
             onKeyDown={(e) => enterToSend(e, setBody, send)}
+            onPaste={(e) => {
+              const pasted = clipboardFiles(e.nativeEvent);
+              if (!pasted.length) return;
+              e.preventDefault();
+              setFiles((cur) => [...cur, ...pasted]);
+            }}
             placeholder="Write a comment…  (Enter to send, Ctrl/⌘ + Enter for a new line)"
             className="field-sizing-content min-h-10 flex-1 resize-none bg-transparent text-sm outline-none placeholder:text-zinc-500"
             aria-label="New comment"
           />
         </div>
         <div className="mt-2 flex items-end gap-2">
-          <div className="flex-1"><FileDrop files={files} onChange={setFiles} compact /></div>
+          <div className="flex-1"><FileDrop files={files} onChange={setFiles} compact pasteHint /></div>
           <Button onClick={send} disabled={pending || (!body.trim() && !files.length)} className="py-2">
             {pending ? <Spinner /> : <Send size={14} />} Send
           </Button>

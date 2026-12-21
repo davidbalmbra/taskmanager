@@ -27,6 +27,9 @@ type Props = {
   personal?: boolean;
   initialStatusId: number | null;
   onCreated: (id: string) => void;
+  /** Prefill from a paste on the list: the quick-add text and the pasted files. */
+  initialTitle?: string;
+  initialFiles?: File[];
   /** A schedule was saved but no task is due today. */
   onRepeatSaved?: (message: string) => void;
 };
@@ -40,14 +43,14 @@ export function NewTaskModal(props: Props) {
   );
 }
 
-function NewTaskForm({ onClose, projectId, statuses, members, personal, initialStatusId, onCreated, onRepeatSaved }: Props) {
-  const [title, setTitle] = useState("");
+function NewTaskForm({ onClose, projectId, statuses, members, personal, initialStatusId, onCreated, onRepeatSaved, initialTitle, initialFiles }: Props) {
+  const [title, setTitle] = useState(initialTitle ?? "");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<Priority>("medium");
   const [statusId, setStatusId] = useState<number>(initialStatusId ?? statuses[0]?.id ?? -1);
   const [assignees, setAssignees] = useState<number[]>([]);
   const [dueDate, setDueDate] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<File[]>(initialFiles ?? []);
   const [repeat, setRepeat] = useState(false);
   const [schedule, setSchedule] = useState<RepeatValue>({ days: [1, 2, 3, 4, 5], startDate: localToday(), endDate: null, waitForDone: false });
   const [templates, setTemplates] = useState<TemplateInfo[]>([]);
@@ -59,6 +62,7 @@ function NewTaskForm({ onClose, projectId, statuses, members, personal, initialS
   // Plain text is left alone, so it pastes into whichever field has focus as usual.
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
+      if (e.defaultPrevented) return;
       const pasted = clipboardFiles(e);
       if (!pasted.length) return;
       e.preventDefault();
