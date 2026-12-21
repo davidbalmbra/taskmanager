@@ -30,6 +30,8 @@ export function logActivity(entry: { projectId: string; taskId?: string | null; 
 export type TaskListItem = {
   id: string;
   title: string;
+  /** Name of the person who requested it, if anyone. */
+  requesterName: string | null;
   statusId: number | null;
   priority: "low" | "medium" | "high" | "urgent";
   dueDate: string | null;
@@ -63,9 +65,14 @@ export function listProjectTasks(projectId: string): TaskListItem[] {
   const c = countBy(comments);
   const f = countBy(files);
   const today = localNow().date;
+  const reqIds = [...new Set(rows.flatMap((r) => (r.requesterId ? [r.requesterId] : [])))];
+  const reqNames = new Map(
+    reqIds.length ? db.select({ id: schema.requesters.id, name: schema.requesters.name }).from(schema.requesters).where(inArray(schema.requesters.id, reqIds)).all().map((r) => [r.id, r.name]) : [],
+  );
   return rows.map((t) => ({
     id: t.id,
     title: t.title,
+    requesterName: t.requesterId ? (reqNames.get(t.requesterId) ?? null) : null,
     statusId: t.statusId,
     priority: t.priority,
     dueDate: t.dueDate,
@@ -179,6 +186,7 @@ export type MyTask = {
   dueDate: string | null;
   /** Made by a repeating schedule. */
   repeats: boolean;
+  requesterName: string | null;
 };
 
 const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 } as const;
@@ -207,9 +215,11 @@ export function listMyTasks(user: SessionUser): MyTask[] {
       dueDate: schema.tasks.dueDate,
       recurrenceId: schema.tasks.recurrenceId,
       createdAt: schema.tasks.createdAt,
+      requesterName: schema.requesters.name,
     })
     .from(schema.tasks)
     .innerJoin(schema.projects, eq(schema.projects.id, schema.tasks.projectId))
+    .leftJoin(schema.requesters, eq(schema.requesters.id, schema.tasks.requesterId))
     .where(or(eq(schema.projects.personalOwnerId, user.id), inArray(schema.tasks.id, assigned)))
     .all()
     .filter(
@@ -235,6 +245,7 @@ export function listMyTasks(user: SessionUser): MyTask[] {
     priority: t.priority,
     dueDate: t.dueDate,
     repeats: t.recurrenceId != null,
+    requesterName: t.requesterName,
   }));
 }
 

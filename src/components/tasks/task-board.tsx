@@ -474,7 +474,10 @@ function TaskRow({
           <PriorityIcon p={task.priority} />
         </SelectMenu>
       </span>
-      <span className={cn("min-w-0 flex-1 truncate text-sm transition-colors max-sm:basis-[calc(100%-6.25rem)]", done ? "text-zinc-500 line-through" : "text-zinc-100")}>{task.title}</span>
+      <span className="flex min-w-0 flex-1 items-baseline gap-2 max-sm:basis-[calc(100%-6.25rem)]">
+        <span className={cn("min-w-0 truncate text-sm transition-colors", done ? "text-zinc-500 line-through" : "text-zinc-100")}>{task.title}</span>
+        {task.requesterName && <span className="min-w-0 max-w-[40%] shrink-[2] truncate text-xs text-zinc-500/80">Requested by {task.requesterName}</span>}
+      </span>
       <span className="flex items-center gap-3 max-sm:w-full max-sm:justify-end">
       <span className="hidden items-center gap-3 text-xs text-zinc-500 sm:flex">
         {task.commentCount > 0 && <span className="flex items-center gap-1"><MessageSquare size={12} /> {task.commentCount}</span>}

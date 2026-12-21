@@ -95,7 +95,10 @@ export function MyTasks({ tasks, statuses, projectIcons }: { tasks: MyTask[]; st
                   >
                     <DoneCheck done={false} onToggle={() => act({ type: "remove", id: t.id }, () => toggleTaskDoneAction(t.id))} />
                     <PriorityIcon p={t.priority} />
-                    <span className="min-w-0 flex-1 truncate text-sm text-zinc-100">{t.title}</span>
+                    <span className="flex min-w-0 flex-1 items-baseline gap-2">
+                      <span className="min-w-0 truncate text-sm text-zinc-100">{t.title}</span>
+                      {t.requesterName && <span className="min-w-0 max-w-[40%] shrink-[2] truncate text-xs text-zinc-500/80">Requested by {t.requesterName}</span>}
+                    </span>
                     <Link
                       href={t.personal ? "/personal" : `/projects/${t.projectId}`}
                       onClick={(e) => e.stopPropagation()}
