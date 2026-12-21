@@ -57,13 +57,39 @@ export async function notifyAssigned(actor: SessionUser, taskId: string, userIds
   }
 }
 
-export async function notifyStatus(actor: SessionUser, taskId: string, from: string | null, to: string) {
+export async function notifyStatus(actor: SessionUser, taskId: string, from: string | null, to: string, done = false) {
   const t = taskRef(taskId);
   if (!t) return;
+  await notifyRequester(actor, taskId, from, to, done);
   const ids = [...assigneeIds(taskId), ...(t.createdById ? [t.createdById] : [])];
   for (const u of recipients("status", ids, actor.id, t.projectId)) {
     await sendTemplate(u.email, "status", { recipientName: u.name, actorName: actor.name, task: t, from, to });
   }
+}
+
+/** Emails the person who asked for the task, unless they unsubscribed or the workspace turned it off. */
+async function notifyRequester(actor: SessionUser, taskId: string, from: string | null, to: string, done: boolean) {
+  if (!getSetting("email.events").requester || !emailReady()) return;
+  const r = getDb()
+    .select({ name: schema.requesters.name, email: schema.requesters.email, token: schema.requesters.unsubscribeToken, off: schema.requesters.unsubscribedAt, bell: schema.statuses.notifyRequester })
+    .from(schema.tasks)
+    .innerJoin(schema.requesters, eq(schema.requesters.id, schema.tasks.requesterId))
+    .leftJoin(schema.statuses, eq(schema.statuses.id, schema.tasks.statusId))
+    .where(eq(schema.tasks.id, taskId))
+    .get();
+  // Only for statuses with the bell on (Settings > Statuses).
+  if (!r || !r.bell || r.off || r.email === actor.email.toLowerCase()) return;
+  const t = taskRef(taskId);
+  if (!t) return;
+  await sendTemplate(r.email, "requester", {
+    recipientName: r.name,
+    actorName: actor.name,
+    task: { ...t, url: "", description: "" },
+    from,
+    to,
+    done,
+    unsubscribeUrl: `${appUrl()}/unsubscribe/${r.token}`,
+  });
 }
 
 export async function notifyComment(actor: SessionUser, taskId: string, comment: string, files: number) {

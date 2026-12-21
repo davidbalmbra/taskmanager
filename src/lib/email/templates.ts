@@ -42,6 +42,8 @@ export type TemplateData = {
   assigned: { recipientName: string; actorName: string; task: TaskRef };
   status: { recipientName: string; actorName: string; task: TaskRef; from: string | null; to: string };
   comment: { recipientName: string; actorName: string; task: TaskRef; comment: string; files: number };
+  /** To someone outside the app who asked for the task, so no links into the app. */
+  requester: { recipientName: string; actorName: string; task: TaskRef; from: string | null; to: string; done: boolean; unsubscribeUrl: string };
   digest: { recipientName: string; missed: TaskRef[]; overdue: TaskRef[]; today: TaskRef[]; soon: TaskRef[]; later: TaskRef[]; undated: TaskRef[] };
   invite: { inviterName: string; email: string; url: string; role: "admin" | "user"; projects: string[]; expiresDays: number };
   reset: { recipientName: string; actorName: string; url: string; expiresHours: number };
@@ -80,7 +82,7 @@ function taskCard(b: Brand, t: TaskRef) {
   ].filter(Boolean).join(" &nbsp; ");
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0;border:1px solid ${b.c.border};border-left:4px solid ${b.accent};border-radius:12px">
 <tr><td style="padding:16px 18px">
-<a href="${esc(t.url)}" style="font-size:16px;font-weight:600;color:${b.c.heading};text-decoration:none">${esc(t.title)}</a>
+${t.url ? `<a href="${esc(t.url)}" style="font-size:16px;font-weight:600;color:${b.c.heading};text-decoration:none">${esc(t.title)}</a>` : `<span style="font-size:16px;font-weight:600;color:${b.c.heading}">${esc(t.title)}</span>`}
 <div style="margin-top:8px;font-size:13px;line-height:22px">${meta}</div>
 ${t.description ? `<div style="margin-top:10px;font-size:14px;line-height:21px;color:${b.c.secondary};white-space:pre-wrap">${esc(excerpt(t.description))}</div>` : ""}
 </td></tr></table>`;
@@ -112,7 +114,7 @@ ${o.footer ?? `You're getting this because of your notification settings. <a hre
 
 const para = (b: Brand) => (html: string) => `<p style="margin:12px 0 0;font-size:15px;line-height:23px;color:${b.c.text}">${html}</p>`;
 const textTask = (t: TaskRef) =>
-  `${t.title}\n${t.projectName} · ${PRIORITY_META[t.priority].label}${t.statusName ? ` · ${t.statusName}` : ""}${t.dueDate ? ` · Due ${formatDue(t.dueDate)}` : ""}\n${t.url}`;
+  `${t.title}\n${t.projectName} · ${PRIORITY_META[t.priority].label}${t.statusName ? ` · ${t.statusName}` : ""}${t.dueDate ? ` · Due ${formatDue(t.dueDate)}` : ""}${t.url ? `\n${t.url}` : ""}`;
 
 export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K], b: Brand): Rendered {
   const p = para(b);
@@ -140,6 +142,21 @@ export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K
           body: p(`<strong>${esc(d.actorName)}</strong> changed the status of a task you're on.`) + `<div style="margin:16px 0 0">${move}</div>` + taskCard(b, { ...d.task, statusName: null }) + button(b, d.task.url, "Open task"),
         }),
         text: `${d.actorName} moved "${d.task.title}" from ${d.from ?? "no status"} to ${d.to}.\n\n${textTask(d.task)}\n`,
+      };
+    }
+    case "requester": {
+      const d = data as TemplateData["requester"];
+      const move = d.from ? `${pill(d.from, b.c.muted)} &nbsp;→&nbsp; ${pill(d.to, b.accent)}` : pill(d.to, b.accent);
+      const intro = d.done ? "The task you requested is done." : `The task you requested has moved to <strong>${esc(d.to)}</strong>.`;
+      return {
+        subject: d.done ? `Done: ${d.task.title}` : `${d.task.title} → ${d.to}`,
+        html: layout(b, {
+          preheader: d.done ? `${d.actorName} marked it ${d.to}` : `${d.actorName} moved it to ${d.to}`,
+          heading: d.done ? "Your request is done ✓" : "An update on your request",
+          body: p(`Hi ${esc(first(d.recipientName))}, ${intro.replace(/^T/, "t")}`) + p(`Updated by <strong>${esc(d.actorName)}</strong>.`) + `<div style="margin:16px 0 0">${move}</div>` + taskCard(b, { ...d.task, statusName: null }),
+          footer: `You're getting this because you requested this task. <a href="${esc(d.unsubscribeUrl)}" style="color:${b.c.muted}">Unsubscribe</a>.`,
+        }),
+        text: `Hi ${first(d.recipientName)},\n\n${intro.replace(/<[^>]+>/g, "")} Updated by ${d.actorName}.\n${d.from ?? "No status"} → ${d.to}\n\n${textTask(d.task)}\n\nUnsubscribe: ${d.unsubscribeUrl}\n`,
       };
     }
     case "comment": {
@@ -278,6 +295,7 @@ export function sampleData(appUrl: string, recipientName: string): TemplateData 
   return {
     assigned: { recipientName, actorName: "Alex Morgan", task: main },
     status: { recipientName, actorName: "Alex Morgan", task: main, from: "In progress", to: "In review" },
+    requester: { recipientName: "Sam Taylor", actorName: "Alex Morgan", task: { ...main, url: "" }, from: "In review", to: "Done", done: true, unsubscribeUrl: `${appUrl}/unsubscribe/sample` },
     comment: { recipientName, actorName: "Alex Morgan", task: main, comment: "Looks great! Could we try the headline in the brand colour?\nAlso added a darker variant.", files: 1 },
     digest: {
       recipientName,

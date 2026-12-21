@@ -50,6 +50,14 @@ export async function updateStatusAction(id: number, input: z.input<typeof statu
   return { ok: true };
 }
 
+/** The bell: email a task's requester when it moves into this status. */
+export async function setStatusNotifyAction(id: number, on: boolean): Promise<Result> {
+  await requireAdmin();
+  getDb().update(schema.statuses).set({ notifyRequester: on }).where(eq(schema.statuses.id, id)).run();
+  revalidatePath("/settings", "layout");
+  return { ok: true };
+}
+
 export async function setDefaultStatusAction(id: number): Promise<Result> {
   await requireAdmin();
   const s = listStatuses().find((x) => x.id === id);

@@ -2,7 +2,7 @@
 
 import { AnimatePresence, Reorder, motion, useDragControls } from "motion/react";
 import { useState, useTransition } from "react";
-import { CheckCircle2, GripVertical, Plus, Star, Trash2 } from "lucide-react";
+import { Bell, BellOff, CheckCircle2, GripVertical, Plus, Star, Trash2 } from "lucide-react";
 import type { Status } from "@/lib/db/schema";
 import { COLOR_NAMES, color } from "@/lib/colors";
 import { Badge, Button, Input, Select, cn } from "@/components/ui";
@@ -10,7 +10,7 @@ import { FormError, Spinner } from "@/components/motion";
 import { Modal } from "@/components/modal";
 import {
   createStatusAction, deleteStatusAction, reorderStatusesAction,
-  setDefaultStatusAction, updateStatusAction,
+  setDefaultStatusAction, setStatusNotifyAction, updateStatusAction,
 } from "@/app/actions/statuses";
 import { Section } from "./section";
 
@@ -36,7 +36,7 @@ export function StatusesPanel({ statuses, taskCounts }: { statuses: Status[]; ta
   return (
     <Section
       title="Task statuses"
-      text="These are the stages a task moves through, used by every project. Drag to reorder. Statuses marked “done” count as completed in reports, and the starred one is where new tasks start."
+      text="These are the stages a task moves through, used by every project. Drag to reorder. Statuses marked “done” count as completed in reports, and the starred one is where new tasks start. Turn on the bell to email a task's requester when it moves into that status."
     >
       <Reorder.Group
         axis="y"
@@ -53,6 +53,10 @@ export function StatusesPanel({ statuses, taskCounts }: { statuses: Status[]; ta
             onDragEnd={() => run(() => reorderStatusesAction(order.map((x) => x.id)))}
             onSave={(v) => run(() => updateStatusAction(s.id, v))}
             onDefault={() => run(() => setDefaultStatusAction(s.id))}
+            onNotify={(on) => {
+              setOrder((cur) => cur.map((x) => (x.id === s.id ? { ...x, notifyRequester: on } : x)));
+              run(() => setStatusNotifyAction(s.id, on));
+            }}
             onDelete={() => setDeleting(s)}
           />
         ))}
@@ -84,7 +88,7 @@ export function StatusesPanel({ statuses, taskCounts }: { statuses: Status[]; ta
 }
 
 function StatusRow({
-  status, count, disabled, onDragEnd, onSave, onDefault, onDelete,
+  status, count, disabled, onDragEnd, onSave, onDefault, onNotify, onDelete,
 }: {
   status: Status;
   count: number;
@@ -92,6 +96,7 @@ function StatusRow({
   onDragEnd: () => void;
   onSave: (v: { name: string; color: string; isDone: boolean }) => void;
   onDefault: () => void;
+  onNotify: (on: boolean) => void;
   onDelete: () => void;
 }) {
   const controls = useDragControls();
@@ -166,6 +171,22 @@ function StatusRow({
       <span className="hidden text-xs text-zinc-500 sm:inline">{count} {count === 1 ? "task" : "tasks"}</span>
 
       <div className="ml-auto flex items-center gap-1.5">
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.85 }}
+          onClick={() => onNotify(!status.notifyRequester)}
+          aria-pressed={status.notifyRequester}
+          aria-label={`Email requesters when a task moves to ${status.name}`}
+          className={cn(
+            "cursor-pointer rounded-lg p-1.5 transition-colors",
+            status.notifyRequester ? "bg-violet-500/15 text-violet-300" : "text-zinc-600 hover:bg-white/5 hover:text-zinc-300",
+          )}
+          title={status.notifyRequester ? `Requesters are emailed when a task moves to ${status.name}. Click to stop.` : `Click to email requesters when a task moves to ${status.name}`}
+        >
+          <motion.span key={String(status.notifyRequester)} className="block" initial={status.notifyRequester ? { rotate: -25 } : false} animate={{ rotate: [-25, 20, -12, 6, 0] }} transition={{ duration: 0.5 }}>
+            {status.notifyRequester ? <Bell size={14} fill="currentColor" /> : <BellOff size={14} />}
+          </motion.span>
+        </motion.button>
         <button
           type="button"
           disabled={disabled || status.isDefault}

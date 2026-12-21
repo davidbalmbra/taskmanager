@@ -27,6 +27,7 @@ export async function createTaskAction(form: FormData): Promise<Result> {
     priority: (form.get("priority") || undefined) as Priority | undefined,
     dueDate: form.get("dueDate") ? String(form.get("dueDate")) : undefined,
     assigneeIds: form.getAll("assignees").map(Number),
+    requesterId: form.get("requesterId") ? String(form.get("requesterId")) : null,
   }, uploads);
   if (r.error) await Promise.all(uploads.map((u) => deleteUpload(u.storedName)));
   return r;

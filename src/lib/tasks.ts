@@ -141,6 +141,10 @@ export function getTaskDetail(user: SessionUser, taskId: string) {
     priority: task.priority,
     dueDate: task.dueDate,
     assigneeIds,
+    requesterId: task.requesterId,
+    requester: task.requesterId
+      ? (db.select({ id: schema.requesters.id, name: schema.requesters.name, email: schema.requesters.email, unsubscribedAt: schema.requesters.unsubscribedAt }).from(schema.requesters).where(eq(schema.requesters.id, task.requesterId)).get() ?? null)
+      : null,
     createdAt: task.createdAt.toISOString(),
     updatedAt: task.updatedAt.toISOString(),
     completedAt: task.completedAt?.toISOString() ?? null,

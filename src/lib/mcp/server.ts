@@ -1,4 +1,5 @@
 import "server-only";
+import { addRequester } from "@/lib/requesters";
 import { McpServer } from "@modelcontextprotocol/server";
 import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
@@ -236,6 +237,7 @@ export function buildMcpServer(ctx: Ctx) {
         priority: t.priority,
         dueDate: t.dueDate,
         assignees: t.assigneeIds.map((id) => names.get(id)),
+        requestedBy: t.requester ? `${t.requester.name} <${t.requester.email}>` : undefined,
         description: t.description || undefined,
         createdBy: t.createdBy?.name,
         createdAt: t.createdAt,
@@ -247,6 +249,20 @@ export function buildMcpServer(ctx: Ctx) {
     },
   );
 
+  const requesterField = z
+    .object({ email: z.string().describe("Their email address"), name: z.string().optional().describe("Needed only if they aren't in People yet") })
+    .describe("Who asked for this task. They're emailed when its status changes. Looked up in People by email, or added if you give a name.");
+
+  /** Finds a requester by email, or adds them when a name is given. */
+  const resolveRequester = (r: { email: string; name?: string }): { id?: string; error?: string } => {
+    const email = r.email.trim().toLowerCase();
+    const found = getDb().select({ id: schema.requesters.id }).from(schema.requesters).where(eq(schema.requesters.email, email)).get();
+    if (found) return { id: found.id };
+    if (!r.name?.trim()) return { error: `${email} isn't in People yet. Pass their name too and they'll be added.` };
+    const added = addRequester({ name: r.name, email }, ctx.user.id);
+    return added.requester ? { id: added.requester.id } : { error: added.error };
+  };
+
   const newTask = z.object({
     title: z.string().min(1).max(200),
     description: z.string().max(20000).optional().describe("Details, in plain text"),
@@ -254,6 +270,7 @@ export function buildMcpServer(ctx: Ctx) {
     dueDate: dateField.optional(),
     status: z.string().optional().describe("Status name; defaults to the workspace's default status"),
     assignees: z.array(z.string()).optional().describe('People to assign: "me", names or emails of project members'),
+    requestedBy: requesterField.optional(),
   });
 
   server.registerTool(
@@ -282,7 +299,9 @@ export function buildMcpServer(ctx: Ctx) {
         const who = t.assignees?.length ? findAssignees(ctx, p.id, t.assignees) : { ids: [] as number[] };
         if (!who.ids) return fail(`Task ${i + 1}: ${who.error}`);
         if (p.personal && who.ids.some((id) => id !== ctx.user.id)) return fail("Personal tasks can't be assigned to other people.");
-        prepared.push({ ...t, statusId: s?.status?.id, assigneeIds: who.ids });
+        const req = t.requestedBy ? resolveRequester(t.requestedBy) : {};
+        if (req.error) return fail(`Task ${i + 1}: ${req.error}`);
+        prepared.push({ ...t, statusId: s?.status?.id, assigneeIds: who.ids, requesterId: req.id ?? null });
       }
       const created = [];
       for (const t of prepared) {
@@ -294,6 +313,7 @@ export function buildMcpServer(ctx: Ctx) {
           dueDate: t.dueDate,
           statusId: t.statusId,
           assigneeIds: t.assigneeIds,
+          requesterId: t.requesterId,
         });
         if (r.error) return fail(`Added ${created.length} of ${prepared.length}. “${t.title}” failed: ${r.error}`);
         created.push({ id: r.id!, title: t.title, url: taskUrl(ctx, p.id, r.id!, p.personal) });
@@ -306,7 +326,7 @@ export function buildMcpServer(ctx: Ctx) {
     "update_task",
     {
       title: "Update task",
-      description: "Changes a task's title, description, status, priority, due date or assignees. Only the fields you pass change. To complete a task, set its status to a done status.",
+      description: "Changes a task's title, description, status, priority, due date, assignees or requester. Only the fields you pass change. To complete a task, set its status to a done status.",
       inputSchema: z.object({
         taskId: z.string(),
         title: z.string().min(1).max(200).optional(),
@@ -315,6 +335,7 @@ export function buildMcpServer(ctx: Ctx) {
         priority: z.enum(PRIORITIES).optional(),
         dueDate: dateField.nullable().optional().describe("YYYY-MM-DD, or null to clear"),
         assignees: z.array(z.string()).optional().describe('Replaces the assignee list: "me", names or emails. [] clears it.'),
+        requestedBy: requesterField.nullable().optional().describe("Who asked for it (email, plus name if new), or null to clear"),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
@@ -340,6 +361,11 @@ export function buildMcpServer(ctx: Ctx) {
         const who = findAssignees(ctx, task.projectId, a.assignees);
         if (!who.ids) return fail(who.error!);
         patch.assigneeIds = who.ids;
+      }
+      if (a.requestedBy !== undefined) {
+        const req = a.requestedBy ? resolveRequester(a.requestedBy) : { id: undefined };
+        if ("error" in req && req.error) return fail(req.error);
+        patch.requesterId = req.id ?? null;
       }
       const r = updateTask(ctx.user, a.taskId.trim(), patch);
       if (r.error) return fail(r.error);

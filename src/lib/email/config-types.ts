@@ -12,7 +12,7 @@ export type EmailConfig = {
 };
 
 /** Which notifications the workspace sends at all. Users can opt out of each too. */
-export type EmailEvents = { assigned: boolean; status: boolean; comment: boolean; digest: boolean };
+export type EmailEvents = { assigned: boolean; status: boolean; comment: boolean; digest: boolean; requester: boolean };
 
 /** Per-user choices, stored as JSON on users.notify_prefs. */
 export type NotifyPrefs = { assigned: boolean; status: boolean; comment: boolean; digest: boolean };
@@ -31,6 +31,7 @@ export const TEMPLATE_INFO = {
   assigned: { label: "Task assigned", text: "When someone assigns you a task." },
   status: { label: "Status changed", text: "When a task you're on moves to another status." },
   comment: { label: "New comment", text: "When someone comments on a task you're on." },
+  requester: { label: "Requester updates", text: "Emails the person who requested a task when it moves to a status with the bell on (Settings › Statuses). They can unsubscribe from the email." },
   digest: { label: "Daily digest", text: "A morning summary of all your open tasks: repeating tasks not done yesterday first, then overdue and soonest." },
 } as const;
 

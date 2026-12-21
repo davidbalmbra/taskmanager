@@ -14,6 +14,7 @@ import { Toggle } from "@/components/toggle";
 import { FormError, Spinner } from "@/components/motion";
 import { StatusDot, type MemberLite, type StatusLite } from "./bits";
 import { AssigneeMenu } from "./assignee-menu";
+import { RequesterPicker } from "./requester-picker";
 import { FileDrop, clipboardFiles } from "./file-drop";
 import { MAX_UPLOAD_BYTES } from "@/lib/task-meta";
 import { PriorityPicker, RepeatFields, formatDay, localToday, type RepeatValue } from "./repeat-fields";
@@ -50,6 +51,7 @@ function NewTaskForm({ onClose, projectId, statuses, members, personal, initialS
   const [statusId, setStatusId] = useState<number>(initialStatusId ?? statuses[0]?.id ?? -1);
   const [assignees, setAssignees] = useState<number[]>([]);
   const [dueDate, setDueDate] = useState("");
+  const [requesterId, setRequesterId] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>(initialFiles ?? []);
   const [repeat, setRepeat] = useState(false);
   const [schedule, setSchedule] = useState<RepeatValue>({ days: [1, 2, 3, 4, 5], startDate: localToday(), endDate: null, waitForDone: false });
@@ -122,6 +124,7 @@ function NewTaskForm({ onClose, projectId, statuses, members, personal, initialS
       fd.set("statusId", String(statusId));
       fd.set("priority", priority);
       if (dueDate) fd.set("dueDate", dueDate);
+      if (requesterId) fd.set("requesterId", requesterId);
       assignees.forEach((a) => fd.append("assignees", String(a)));
       files.forEach((f) => fd.append("files", f));
       const r = await createTaskAction(fd);
@@ -185,6 +188,12 @@ function NewTaskForm({ onClose, projectId, statuses, members, personal, initialS
         <div>
           <Label>Assignees</Label>
           <AssigneeMenu members={members} value={assignees} onChange={setAssignees} />
+        </div>
+      )}
+      {!repeat && (
+        <div>
+          <Label>Requested by</Label>
+          <RequesterPicker value={requesterId} onChange={setRequesterId} />
         </div>
       )}
       <div className="space-y-3">

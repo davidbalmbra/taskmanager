@@ -9,6 +9,7 @@ import { listApiTokens } from "@/lib/api-tokens";
 import { MCP_TOOL_SUMMARY } from "@/lib/mcp/server";
 import { listThemes, themeForUser, workspaceTheme } from "@/lib/themes";
 import { listStatuses } from "@/lib/tasks";
+import { listRequestersWithCounts } from "@/lib/requesters";
 import { count } from "drizzle-orm";
 import { PageHeader } from "@/components/page-header";
 import { SettingsView } from "../settings-view";
@@ -24,7 +25,7 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
   const { tab: tabPath } = await props.params;
   const { tab: legacyTab } = await props.searchParams;
   const admin = user.role === "admin";
-  const tabs = [...(admin ? ["application"] : []), "appearance", "account", "claude", ...(admin ? ["statuses", "email"] : [])];
+  const tabs = [...(admin ? ["application"] : []), "appearance", "account", "people", "claude", ...(admin ? ["statuses", "email"] : [])];
   // The Application tab used to be called Workspace.
   const rename = (t: unknown) => (t === "workspace" ? "application" : t);
   const tab = rename(tabPath?.[0]) as string | undefined;
@@ -68,7 +69,7 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
       digestDays: getSetting("email.digestDays"),
       events,
       previews: Object.fromEntries(
-        (["assigned", "status", "comment", "digest", "invite", "reset"] as const).map((id) => {
+        (["assigned", "status", "requester", "comment", "digest", "invite", "reset"] as const).map((id) => {
           const r = renderTemplate(id, samples[id], previewBrand);
           return [id, { subject: r.subject, html: r.html }];
         }),
@@ -85,7 +86,7 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader title="Settings" subtitle={isAdmin ? "The application, appearance, your account and Claude." : "Appearance, your account and Claude."} />
+      <PageHeader title="Settings" subtitle={isAdmin ? "The application, appearance, your account, people and Claude." : "Appearance, your account, people and Claude."} />
       <SettingsView
         initialTab={tab}
         isAdmin={isAdmin}
@@ -109,6 +110,7 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
           })),
           tools: MCP_TOOL_SUMMARY,
         }}
+        people={listRequestersWithCounts()}
         notify={{ prefs: parsePrefs(me.notifyPrefs), emailOn: ready, events: { assigned: events.assigned, status: events.status, comment: events.comment, digest: events.digest } }}
       />
     </div>

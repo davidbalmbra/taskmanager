@@ -20,6 +20,7 @@ import { SelectMenu } from "@/components/popover";
 import { AssigneeMenu } from "./assignee-menu";
 import { clipboardFiles } from "./file-drop";
 import { ImageViewer, isViewableImage } from "./image-viewer";
+import { RequesterPicker } from "./requester-picker";
 import { FileDrop } from "./file-drop";
 import { RepeatsModal } from "./repeats-modal";
 import { formatDay } from "./repeat-fields";
@@ -193,6 +194,15 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
               <AssigneeMenu members={members} value={detail.assigneeIds} onChange={(ids) => save({ assigneeIds: ids })} />
             </Prop>
           )}
+          <Prop label="Requested by">
+            <div className="max-w-sm">
+              <RequesterPicker
+                value={detail.requesterId}
+                current={detail.requester && { id: detail.requester.id, name: detail.requester.name, email: detail.requester.email, unsubscribed: !!detail.requester.unsubscribedAt }}
+                onChange={(requesterId) => save({ requesterId })}
+              />
+            </div>
+          </Prop>
           {detail.repeat && (
             <Prop label="Repeats">
               <button type="button" onClick={() => setTemplating("repeats")} className="flex cursor-pointer items-center gap-1.5 rounded-lg text-left text-violet-200 hover:text-white">
@@ -514,6 +524,7 @@ function describe(a: TaskDetail["activity"][number]) {
       if ((d.removed as string[])?.length) parts.push(<>unassigned <b>{(d.removed as string[]).join(", ")}</b></>);
       return <>{parts.map((p, i) => <span key={i}>{i > 0 && " and "}{p}</span>)}</>;
     }
+    case "task.requester": return d.to ? <>set requested by to <b>{d.to}</b></> : "cleared requested by";
     case "task.attached": return <>attached <b>{(d.files as string[])?.join(", ")}</b></>;
     case "task.detached": return <>removed <b>{d.file}</b></>;
     default: return a.type;

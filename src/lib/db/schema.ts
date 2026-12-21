@@ -156,6 +156,8 @@ export const statuses = sqliteTable("statuses", {
   position: integer("position").notNull().default(0),
   isDone: integer("is_done", { mode: "boolean" }).notNull().default(false),
   isDefault: integer("is_default", { mode: "boolean" }).notNull().default(false),
+  /** Email a task's requester when it moves into this status (the bell in Settings > Statuses). */
+  notifyRequester: integer("notify_requester", { mode: "boolean" }).notNull().default(false),
 });
 
 export const tasks = sqliteTable(
@@ -182,6 +184,8 @@ export const tasks = sqliteTable(
     completedAt: integer("completed_at", { mode: "timestamp" }),
     /** Set on tasks made by a repeating schedule. */
     recurrenceId: text("recurrence_id").references((): AnySQLiteColumn => recurrences.id, { onDelete: "set null" }),
+    /** Who asked for this task (someone outside the app, usually). Emailed when the status changes. */
+    requesterId: text("requester_id").references((): AnySQLiteColumn => requesters.id, { onDelete: "set null" }),
   },
   (t) => [
     index("tasks_project_idx").on(t.projectId),
@@ -195,6 +199,22 @@ export const tasks = sqliteTable(
  * A repeating task: on each chosen weekday between the start and end dates, a
  * task is created from these fields, due that day.
  */
+/** People who ask for tasks. Shared by the whole workspace; they don't sign in. */
+export const requesters = sqliteTable(
+  "requesters",
+  {
+    id: uuidPk(),
+    name: text("name").notNull(),
+    /** Stored lowercased. */
+    email: text("email").notNull().unique(),
+    /** Secret for the unsubscribe link in their emails. */
+    unsubscribeToken: text("unsubscribe_token").notNull().unique().$defaultFn(() => crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "")),
+    unsubscribedAt: integer("unsubscribed_at", { mode: "timestamp" }),
+    createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+);
+
 export const recurrences = sqliteTable(
   "recurrences",
   {

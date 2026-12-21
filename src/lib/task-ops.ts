@@ -11,6 +11,7 @@ import { canDeleteTask, defaultStatusId, getTaskForUser, isDoneStatus, listStatu
 import { PRIORITIES } from "@/lib/task-meta";
 import { deleteUpload } from "@/lib/storage";
 import { notifyAssigned, notifyComment, notifyStatus } from "@/lib/email/notify";
+import { requesterExists } from "@/lib/requesters";
 
 /**
  * Task changes shared by the app's server actions and the MCP server, so both
@@ -44,6 +45,7 @@ export const createSchema = z.object({
   priority: z.enum(PRIORITIES).default("medium"),
   dueDate: z.string().optional(),
   assigneeIds: z.array(z.number().int()).default([]),
+  requesterId: z.string().nullable().optional(),
 });
 
 export function createTask(
@@ -59,6 +61,7 @@ export function createTask(
   const statusId = d.statusId && listStatuses().some((s) => s.id === d.statusId) ? d.statusId : defaultStatusId();
   const due = d.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(d.dueDate) ? d.dueDate : null;
   const assignees = validAssignees(d.projectId, d.assigneeIds);
+  const requesterId = d.requesterId && requesterExists(d.requesterId) ? d.requesterId : null;
 
   const db = getDb();
   const taskId = db.transaction((tx) => {
@@ -72,6 +75,7 @@ export function createTask(
       createdById: me.id,
       completedAt: isDoneStatus(statusId) ? new Date() : null,
       recurrenceId: opts.recurrenceId ?? null,
+      requesterId,
     }).returning({ id: schema.tasks.id }).get();
     if (assignees.length) tx.insert(schema.taskAssignees).values(assignees.map((userId) => ({ taskId: t.id, userId }))).run();
     if (uploads.length) tx.insert(schema.attachments).values(uploads.map((u) => ({ ...u, taskId: t.id, userId: me.id }))).run();
@@ -90,6 +94,7 @@ export const updateSchema = z.object({
   priority: z.enum(PRIORITIES).optional(),
   dueDate: dateSchema.optional(),
   assigneeIds: z.array(z.number().int()).optional(),
+  requesterId: z.string().nullable().optional(),
 });
 
 export function updateTask(me: SessionUser, taskId: string, patch: z.input<typeof updateSchema>, opts: { quiet?: boolean } = {}): OpResult & { projectId?: string } {
@@ -120,7 +125,7 @@ export function updateTask(me: SessionUser, taskId: string, patch: z.input<typeo
     set.completedAt = next.isDone ? (task.completedAt ?? new Date()) : null;
     log("task.status", { from: prev?.name ?? null, to: next.name });
     summary = `moved “${p.title ?? task.title}” to ${next.name}`;
-    after(() => notifyStatus(me, taskId, prev?.name ?? null, next.name));
+    after(() => notifyStatus(me, taskId, prev?.name ?? null, next.name, next.isDone));
   }
   if (p.priority !== undefined && p.priority !== task.priority) {
     set.priority = p.priority;
@@ -129,6 +134,12 @@ export function updateTask(me: SessionUser, taskId: string, patch: z.input<typeo
   if (p.dueDate !== undefined && p.dueDate !== task.dueDate) {
     set.dueDate = p.dueDate;
     log("task.due", { from: task.dueDate, to: p.dueDate });
+  }
+  if (p.requesterId !== undefined && p.requesterId !== task.requesterId) {
+    const next = p.requesterId ? db.select({ name: schema.requesters.name }).from(schema.requesters).where(eq(schema.requesters.id, p.requesterId)).get() : null;
+    if (p.requesterId && !next) return { error: "That requester no longer exists." };
+    set.requesterId = p.requesterId;
+    log("task.requester", { to: next?.name ?? null });
   }
   db.update(schema.tasks).set(set).where(eq(schema.tasks.id, taskId)).run();
 
