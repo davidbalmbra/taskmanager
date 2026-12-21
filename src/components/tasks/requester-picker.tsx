@@ -17,7 +17,7 @@ type Props = {
   current?: RequesterLite | null;
 };
 
-/** "Requested by": pick someone from the People list, or add a new person with the + button. */
+/** "Requested by": pick someone from the People list, or add a new person from the menu. */
 export function RequesterPicker({ value, onChange, current }: Props) {
   const pop = usePopover({ width: 300, maxHeight: 360 });
   const [people, setPeople] = useState<RequesterLite[] | null>(null);
@@ -36,7 +36,7 @@ export function RequesterPicker({ value, onChange, current }: Props) {
   const shown = (people ?? []).filter((p) => !q || p.name.toLowerCase().includes(q) || p.email.includes(q));
 
   return (
-    <div className="flex items-stretch gap-2">
+    <div className="flex items-stretch">
       <button
         ref={setTrigger}
         type="button"
@@ -61,15 +61,6 @@ export function RequesterPicker({ value, onChange, current }: Props) {
         {chosen?.unsubscribed && <span title="Unsubscribed from emails"><BellOff size={13} className="shrink-0 text-amber-300/80" /></span>}
         <ChevronDown size={15} className={cn("shrink-0 text-zinc-500 transition-transform", open && "rotate-180")} />
       </button>
-      <button
-        type="button"
-        onClick={() => setAdding(true)}
-        className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-sm text-zinc-300 transition-colors hover:border-white/20 hover:text-white"
-        title="Add a person"
-      >
-        <Plus size={14} /> Add
-      </button>
-
       <PopoverPanel pop={pop} label="Requested by">
         <div className="border-b border-white/[0.06] p-2">
           <input
