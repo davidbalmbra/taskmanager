@@ -153,7 +153,7 @@ export function getTaskDetail(user: SessionUser, taskId: string) {
       ? (db.select({ id: schema.requesters.id, name: schema.requesters.name, email: schema.requesters.email, unsubscribedAt: schema.requesters.unsubscribedAt }).from(schema.requesters).where(eq(schema.requesters.id, task.requesterId)).get() ?? null)
       : null,
     createdAt: task.createdAt.toISOString(),
-    updatedAt: task.updatedAt.toISOString(),
+    updatedAt: (task.updatedAt ?? task.createdAt).toISOString(),
     completedAt: task.completedAt?.toISOString() ?? null,
     createdBy: author(task.createdById),
     canDelete: canDeleteTask(user, task),

@@ -180,7 +180,8 @@ export const tasks = sqliteTable(
       onDelete: "set null",
     }),
     createdAt: createdAt(),
-    updatedAt: createdAt(),
+    /** Last edit, status change or comment; null until the first one. */
+    updatedAt: integer("updated_at", { mode: "timestamp" }),
     completedAt: integer("completed_at", { mode: "timestamp" }),
     /** Set on tasks made by a repeating schedule. */
     recurrenceId: text("recurrence_id").references((): AnySQLiteColumn => recurrences.id, { onDelete: "set null" }),

@@ -110,7 +110,7 @@ function loadEvents(ids: string[], since: string, tz: string, userId?: number): 
   return events.filter((e) => e.date >= since).sort((a, b) => a.at.getTime() - b.at.getTime() || a.id - b.id);
 }
 
-type Work = { task: TaskRow; startedAt: Date; done: boolean; completedDay: string | null; people: number[]; credit: number[] };
+type Work = { task: TaskRow; done: boolean; completedDay: string | null; people: number[]; credit: number[] };
 
 /**
  * Tasks with the people on them. A finished task counts for its assignees, or, when nobody was
@@ -123,9 +123,6 @@ function loadWork(viewer: SessionUser, projectId: string | null, tz: string) {
   const doneIds = new Set(listStatuses().filter((s) => s.isDone).map((s) => s.id));
   const people = new Map<string, number[]>();
   const closes = new Map<string, { userId: number | null; at: Date }[]>();
-  // When each task was really added. tasks.created_at can't be used: any later change to a task
-  // overwrites it, because schema.tasks.updatedAt maps to the same column.
-  const added = new Map<string, Date>();
   if (ids.length) {
     for (const a of db
       .select({ taskId: schema.taskAssignees.taskId, userId: schema.taskAssignees.userId })
@@ -135,28 +132,26 @@ function loadWork(viewer: SessionUser, projectId: string | null, tz: string) {
       .all())
       people.set(a.taskId, [...(people.get(a.taskId) ?? []), a.userId]);
     for (const e of db
-      .select({ taskId: schema.activity.taskId, type: schema.activity.type, userId: schema.activity.userId, at: schema.activity.createdAt })
+      .select({ taskId: schema.activity.taskId, userId: schema.activity.userId, at: schema.activity.createdAt })
       .from(schema.activity)
-      .where(and(inArray(schema.activity.projectId, ids), inArray(schema.activity.type, ["task.created", "task.status"]), isNotNull(schema.activity.taskId)))
+      .where(and(inArray(schema.activity.projectId, ids), eq(schema.activity.type, "task.status"), isNotNull(schema.activity.taskId)))
       .orderBy(asc(schema.activity.id))
-      .all()) {
-      if (e.type === "task.created") added.set(e.taskId!, e.at);
-      else closes.set(e.taskId!, [...(closes.get(e.taskId!) ?? []), e]);
-    }
+      .all())
+      closes.set(e.taskId!, [...(closes.get(e.taskId!) ?? []), e]);
   }
   /** Who made the status change that completed it (logged within moments), or its creator if it was added as done. */
   const finisher = (t: TaskRow) => {
     const at = t.completedAt!.getTime();
     const hit = (closes.get(t.id) ?? []).find((c) => Math.abs(c.at.getTime() - at) <= 2000);
     if (hit) return hit.userId;
-    return Math.abs((added.get(t.id) ?? t.createdAt).getTime() - at) <= 2000 ? t.createdById : null;
+    return Math.abs(t.createdAt.getTime() - at) <= 2000 ? t.createdById : null;
   };
   const work: Work[] = rows.map((task) => {
     const done = task.statusId !== null && doneIds.has(task.statusId);
     const completedDay = done && task.completedAt ? clock(task.completedAt).date : null;
     const on = people.get(task.id) ?? [];
     const by = completedDay && !on.length ? finisher(task) : null;
-    return { task, startedAt: added.get(task.id) ?? task.createdAt, done, completedDay, people: on, credit: on.length ? on : by !== null ? [by] : [] };
+    return { task, done, completedDay, people: on, credit: on.length ? on : by !== null ? [by] : [] };
   });
   return { ids, work };
 }
@@ -169,7 +164,7 @@ function median(values: number[]) {
   return Math.round(s[Math.floor((s.length - 1) / 2)] * 10) / 10;
 }
 
-const daysToFinish = (w: Work) => (w.task.completedAt!.getTime() - w.startedAt.getTime()) / DAY;
+const daysToFinish = (w: Work) => (w.task.completedAt!.getTime() - w.task.createdAt.getTime()) / DAY;
 
 function eachDay(from: string, to: string) {
   const out: string[] = [];
