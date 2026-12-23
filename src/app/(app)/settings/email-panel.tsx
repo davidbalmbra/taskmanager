@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState, useTransition } from "react";
-import { Link2, Check, CircleSlash, Eye, KeyRound, Mail, RotateCw, Send, Server, Sparkles, Sun } from "lucide-react";
+import { Link2, Check, CircleSlash, Eye, Info, KeyRound, Mail, RotateCw, Send, Server, Sparkles, Sun } from "lucide-react";
 import { Badge, Button, Input, Label, Select, cn } from "@/components/ui";
 import { FormError, Spinner } from "@/components/motion";
 import { Modal } from "@/components/modal";
@@ -393,7 +393,7 @@ function DigestSchedule({ hour: initialHour, days: initialDays }: { hour: number
 function RetryButton({ id, ready, logged }: { id: number; ready: boolean; logged: string | null }) {
   const [error, setError] = useState<string>();
   const [retrying, start] = useTransition();
-  // A send that fails again already shows its reason in the Status column.
+  // A send that fails again has its reason behind the info icon in the Status column.
   return (
     <>
       <Button
@@ -411,6 +411,7 @@ function RetryButton({ id, ready, logged }: { id: number; ready: boolean; logged
 }
 
 function LogSection({ log, ready }: { log: EmailPanelProps["log"]; ready: boolean }) {
+  const [reasonFor, setReasonFor] = useState<EmailPanelProps["log"][number] | null>(null);
   if (log.length === 0) return null;
   return (
     <Section title="Recent emails" text="The last emails the app tried to send, newest first.">
@@ -427,21 +428,33 @@ function LogSection({ log, ready }: { log: EmailPanelProps["log"]; ready: boolea
           </thead>
           <tbody className="divide-y divide-white/[0.05]">
             {log.map((l) => (
-              <tr key={l.id} className="align-top">
+              <tr key={l.id} className="align-middle">
                 <td className="whitespace-nowrap py-2 pr-4 text-xs text-zinc-500">{new Date(l.createdAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}</td>
                 <td className="py-2 pr-4 text-zinc-300">{l.to}</td>
                 <td className="max-w-xs truncate py-2 pr-4 text-zinc-300" title={l.subject}>{l.subject}</td>
                 <td className="py-2">
-                  <Badge
-                    className={cn(
-                      l.status === "sent" && "bg-emerald-500/15 text-emerald-300",
-                      l.status === "failed" && "bg-red-500/15 text-red-300",
-                      l.status === "skipped" && "bg-white/[0.06] text-zinc-400",
+                  <span className="inline-flex items-center gap-1">
+                    <Badge
+                      className={cn(
+                        l.status === "sent" && "bg-emerald-500/15 text-emerald-300",
+                        l.status === "failed" && "bg-red-500/15 text-red-300",
+                        l.status === "skipped" && "bg-white/[0.06] text-zinc-400",
+                      )}
+                    >
+                      {l.status}
+                    </Badge>
+                    {l.error && (
+                      <button
+                        type="button"
+                        onClick={() => setReasonFor(l)}
+                        aria-label={`Why the email to ${l.to} ${l.status === "skipped" ? "was skipped" : "failed"}`}
+                        title="See the reason"
+                        className="cursor-pointer rounded-lg p-1 text-zinc-400 transition-colors hover:bg-white/5 hover:text-white"
+                      >
+                        <Info size={15} />
+                      </button>
                     )}
-                  >
-                    {l.status}
-                  </Badge>
-                  {l.error && <p className="mt-1 max-w-xs text-xs text-zinc-500">{l.error}</p>}
+                  </span>
                 </td>
                 <td className="py-2 pl-4 text-right">{l.canRetry && <RetryButton id={l.id} ready={ready} logged={l.error} />}</td>
               </tr>
@@ -449,6 +462,21 @@ function LogSection({ log, ready }: { log: EmailPanelProps["log"]; ready: boolea
           </tbody>
         </table>
       </div>
+      <Modal open={!!reasonFor} onClose={() => setReasonFor(null)} title={reasonFor?.status === "skipped" ? "Why this email was skipped" : "Why this email failed"}>
+        {reasonFor && (
+          <div className="space-y-4 text-sm">
+            <p className="whitespace-pre-wrap break-words rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-3 text-zinc-200">{reasonFor.error}</p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+              <dt className="text-zinc-500">To</dt>
+              <dd className="min-w-0 break-words text-zinc-300">{reasonFor.to}</dd>
+              <dt className="text-zinc-500">Subject</dt>
+              <dd className="min-w-0 break-words text-zinc-300">{reasonFor.subject}</dd>
+              <dt className="text-zinc-500">When</dt>
+              <dd className="text-zinc-300">{new Date(reasonFor.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</dd>
+            </dl>
+          </div>
+        )}
+      </Modal>
     </Section>
   );
 }
