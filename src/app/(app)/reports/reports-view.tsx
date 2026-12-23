@@ -1,31 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { motion } from "motion/react";
-import { AlertTriangle, CheckCircle2, Clock, Download, ListTodo, PlusCircle, Target, UserRound } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, ListTodo, PlusCircle, Target, UserRound } from "lucide-react";
 import type { ReportData } from "@/lib/reports";
-import { RANGES } from "@/lib/reports-shared";
+import type { SessionUser } from "@/lib/auth";
 import { PRIORITY_META } from "@/lib/task-meta";
 import { color } from "@/lib/colors";
 import { AnimatedNumber, Stagger, StaggerItem } from "@/components/motion";
 import { BarRow, Donut, Legend, LineChart, Ring, SERIES } from "@/components/charts";
 import { Avatar, Card, cn } from "@/components/ui";
-import { SelectMenu } from "@/components/popover";
-import { saveReportFiltersAction } from "@/app/actions/prefs";
-import { Layers } from "lucide-react";
 import { DynamicProjectIcon } from "@/components/dynamic-project-icon";
-import { Spinner } from "@/components/motion";
+import { ReportFilters } from "./report-filters";
 
-export function ReportsView({ data }: { data: ReportData }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const go = (days: number, project: string | null) => {
-    void saveReportFiltersAction({ days, project });
-    start(() => router.push(`/reports?days=${days}${project ? `&project=${project}` : ""}`, { scroll: false }));
-  };
-
+export function ReportsView({ data, me }: { data: ReportData; me: SessionUser }) {
   const k = data.kpis;
   const dates = data.series.map((p) => p.date);
   const kpis = [
@@ -39,49 +27,7 @@ export function ReportsView({ data }: { data: ReportData }) {
   const exportHref = `/api/reports/export${data.projectId ? `?project=${data.projectId}` : ""}`;
 
   return (
-    <div className={cn("transition-opacity", pending && "opacity-60")}>
-      {/* Filters: one row, above every chart. */}
-      <div className="mb-6 flex flex-wrap items-center gap-2">
-        <div className="relative flex rounded-xl border border-white/10 bg-white/[0.03] p-1" role="tablist" aria-label="Date range">
-          {RANGES.map((d) => (
-            <button
-              key={d}
-              role="tab"
-              aria-selected={data.days === d}
-              onClick={() => go(d, data.projectId)}
-              className={cn("relative cursor-pointer rounded-lg px-3 py-1.5 text-sm", data.days === d ? "text-white" : "text-zinc-400 hover:text-zinc-200")}
-            >
-              {data.days === d && <motion.span layoutId="range-pill" className="absolute inset-0 rounded-lg bg-white/10" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
-              <span className="relative">{d} days</span>
-            </button>
-          ))}
-        </div>
-        <div className="w-56">
-          <SelectMenu
-            label="Project"
-            value={data.projectId ?? ""}
-            onChange={(v) => go(data.days, v || null)}
-            width={240}
-            className="py-2"
-            options={[
-              { value: "", label: "All projects", icon: <Layers size={14} className="text-zinc-400" /> },
-              ...data.projects.map((p) => ({
-                value: p.id,
-                label: p.name,
-                icon: <span style={{ color: color(p.color).hex }}><DynamicProjectIcon name={p.icon} size={14} /></span>,
-              })),
-            ]}
-          />
-        </div>
-        {pending && <Spinner />}
-        <a
-          href={exportHref}
-          className="ml-auto inline-flex items-center gap-2 rounded-xl border border-white/10 px-3.5 py-2 text-sm text-zinc-300 transition-colors hover:border-white/20 hover:text-white"
-        >
-          <Download size={15} /> Export CSV
-        </a>
-      </div>
-
+    <ReportFilters path="/reports" days={data.days} projectId={data.projectId} projects={data.projects} exportHref={exportHref}>
       <Stagger className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {kpis.map((c) => (
           <StaggerItem key={c.label}>
@@ -160,7 +106,11 @@ export function ReportsView({ data }: { data: ReportData }) {
                 <BarRow
                   key={w.userId ?? "none"}
                   icon={w.userId === null ? <span className="flex h-5 w-5 items-center justify-center rounded-full border border-dashed border-white/20 text-zinc-500"><UserRound size={10} /></span> : <Avatar name={w.name} userId={w.userId} size={20} />}
-                  label={w.name}
+                  label={
+                    w.userId !== null && (me.role === "admin" || me.id === w.userId) ? (
+                      <Link href={`/reports/people/${w.userId}`} className="transition-colors hover:text-white hover:underline" title={`See ${w.name}'s activity`}>{w.name}</Link>
+                    ) : w.name
+                  }
                   value={w.open}
                   max={maxLoad}
                   color={SERIES.created}
@@ -202,7 +152,7 @@ export function ReportsView({ data }: { data: ReportData }) {
           )}
         </Card>
       </div>
-    </div>
+    </ReportFilters>
   );
 }
 

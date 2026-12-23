@@ -34,7 +34,7 @@ export type ReportData = {
   projectStats: { id: string; name: string; color: string; icon: string; total: number; open: number; overdue: number; completed: number; done: number }[];
 };
 
-function addDays(date: string, n: number) {
+export function addDays(date: string, n: number) {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
@@ -45,7 +45,7 @@ function dayOf(at: Date, tz: string) {
   return localNow(tz, at).date;
 }
 
-type Row = {
+export type TaskRow = {
   id: string;
   title: string;
   projectId: string;
@@ -54,13 +54,14 @@ type Row = {
   dueDate: string | null;
   createdAt: Date;
   completedAt: Date | null;
+  createdById: number | null;
 };
 
 /** Tasks in the user's visible, non-archived team projects (never personal lists). */
-function loadTasks(user: SessionUser, projectId: string | null) {
+export function loadTasks(user: SessionUser, projectId: string | null) {
   const projects = listVisibleProjects(user).filter((p) => !p.archived);
   const ids = projectId ? projects.filter((p) => p.id === projectId).map((p) => p.id) : projects.map((p) => p.id);
-  const rows: Row[] = ids.length
+  const rows: TaskRow[] = ids.length
     ? getDb()
         .select({
           id: schema.tasks.id,
@@ -71,6 +72,7 @@ function loadTasks(user: SessionUser, projectId: string | null) {
           dueDate: schema.tasks.dueDate,
           createdAt: schema.tasks.createdAt,
           completedAt: schema.tasks.completedAt,
+          createdById: schema.tasks.createdById,
         })
         .from(schema.tasks)
         .where(inArray(schema.tasks.projectId, ids))
@@ -86,7 +88,7 @@ export function buildReport(user: SessionUser, days: number, projectId: string |
   const statuses = listStatuses();
   const doneIds = new Set(statuses.filter((s) => s.isDone).map((s) => s.id));
   const { projects, ids, rows } = loadTasks(user, projectId);
-  const isDone = (t: Row) => t.statusId !== null && doneIds.has(t.statusId);
+  const isDone = (t: TaskRow) => t.statusId !== null && doneIds.has(t.statusId);
 
   const created = new Map<string, number>();
   const completed = new Map<string, number>();
@@ -120,7 +122,7 @@ export function buildReport(user: SessionUser, days: number, projectId: string |
   const inRange = (d: string | undefined) => !!d && d >= from && d <= today;
   const completedInRange = rows.filter((t) => inRange(completedDay.get(t.id)));
   const openRows = rows.filter((t) => !isDone(t));
-  const overdue = (t: Row) => !isDone(t) && !!t.dueDate && t.dueDate < today;
+  const overdue = (t: TaskRow) => !isDone(t) && !!t.dueDate && t.dueDate < today;
 
   const cycles = completedInRange
     .map((t) => (t.completedAt!.getTime() - t.createdAt.getTime()) / 86_400_000)

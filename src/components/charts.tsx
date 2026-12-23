@@ -138,6 +138,7 @@ export function LineChart({
             i % every === 0 || i === n - 1 ? (
               <span
                 key={d}
+                suppressHydrationWarning // the browser's date style can differ from the server's
                 className={cn(
                   "absolute whitespace-nowrap text-[10px] text-zinc-500",
                   i === n - 1 ? "-translate-x-full" : i === 0 ? "" : "-translate-x-1/2",

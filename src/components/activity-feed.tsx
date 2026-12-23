@@ -29,6 +29,7 @@ function verb(a: ActivityItem) {
     case "task.attached": return "attached files to";
     case "task.detached": return "removed a file from";
     case "task.deleted": return "deleted";
+    case "comment": return "commented on";
     default: return "updated";
   }
 }
@@ -54,7 +55,7 @@ export function ActivityFeed({ items }: { items: ActivityItem[] }) {
                   <b className="font-medium text-zinc-100">{a.actor?.split(" ")[0] ?? "Someone"}</b> {verb(a)}{" "}
                   <span className="text-zinc-100">“{a.taskTitle ?? "a task"}”</span>
                 </p>
-                <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-zinc-500">
+                <p suppressHydrationWarning className="mt-0.5 flex items-center gap-1.5 text-[11px] text-zinc-500">
                   <span className="h-1.5 w-1.5 rounded-full" style={{ background: color(a.projectColor).hex }} />
                   {a.projectName} · {ago(a.at)}
                 </p>
