@@ -147,3 +147,14 @@ export function listPendingInvites(names: Map<string, string>) {
     });
 
 }
+
+/** Names of shared projects among these ids, for the invite email. */
+export function projectNames(ids: string[]) {
+  if (!ids.length) return [];
+  return getDb()
+    .select({ name: schema.projects.name })
+    .from(schema.projects)
+    .where(and(inArray(schema.projects.id, ids), isNull(schema.projects.personalOwnerId)))
+    .all()
+    .map((p) => p.name);
+}

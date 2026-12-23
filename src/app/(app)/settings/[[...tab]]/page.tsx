@@ -15,6 +15,7 @@ import { PageHeader } from "@/components/page-header";
 import { SettingsView } from "../settings-view";
 import { desc } from "drizzle-orm";
 import { emailReady, brand } from "@/lib/email/send";
+import { canRetry } from "@/lib/email/retry";
 import { parsePrefs } from "@/lib/email/config-types";
 import { renderTemplate, sampleData } from "@/lib/email/templates";
 
@@ -62,6 +63,7 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
         hasApiKey: Boolean(cfg.apiKey),
       },
       ready,
+      maxPerSecond: getSetting("email.maxPerSecond"),
       appUrl: getSetting("app.url"),
       timezone: getSetting("app.timezone"),
       serverTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -80,7 +82,16 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
         .orderBy(desc(schema.emailLog.id))
         .limit(30)
         .all()
-        .map((l) => ({ ...l, createdAt: l.createdAt.toISOString() })),
+        .map((l) => ({
+          id: l.id,
+          to: l.to,
+          subject: l.subject,
+          template: l.template,
+          status: l.status,
+          error: l.error,
+          canRetry: canRetry(l),
+          createdAt: l.createdAt.toISOString(),
+        })),
     };
   }
 

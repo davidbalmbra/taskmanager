@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { emailReady, sendTemplate } from "@/lib/email/send";
-import { INVITE_DAYS, RESET_HOURS, createInvite, createResetLink, refreshLink } from "@/lib/invites";
+import { INVITE_DAYS, RESET_HOURS, createInvite, createResetLink, projectNames, refreshLink } from "@/lib/invites";
 import type { FormState } from "./auth";
 
 type LinkResult = { ok?: boolean; error?: string; url?: string; emailed?: boolean; emailError?: string };
@@ -16,17 +16,6 @@ const inviteSchema = z.object({
   role: z.enum(["admin", "user"]),
   projectIds: z.array(z.uuid()).max(500),
 });
-
-/** Names of shared projects among these ids, for the invite email. */
-function projectNames(ids: string[]) {
-  if (!ids.length) return [];
-  return getDb()
-    .select({ name: schema.projects.name })
-    .from(schema.projects)
-    .where(and(inArray(schema.projects.id, ids), isNull(schema.projects.personalOwnerId)))
-    .all()
-    .map((p) => p.name);
-}
 
 async function mailInvite(me: { name: string }, to: string, role: "admin" | "user", ids: string[], url: string) {
   if (!emailReady()) return { emailed: false };

@@ -18,6 +18,8 @@ export interface Settings {
   "app.timezone": string;
   "email.config": EmailConfig;
   "email.events": EmailEvents;
+  /** The most emails the app sends in one second; the rest wait their turn. */
+  "email.maxPerSecond": number;
   /** Local hour (0-23) the daily digest goes out. */
   "email.digestHour": number;
   /** Weekdays the daily digest goes out, 0 = Sunday … 6 = Saturday. */
@@ -37,6 +39,7 @@ const DEFAULTS: Settings = {
   "app.timezone": "",
   "email.config": { provider: "none", fromEmail: "", fromName: "", smtp: { host: "", port: 587, secure: false, user: "", pass: "" }, apiKey: "" },
   "email.events": { assigned: true, status: true, comment: true, digest: true, requester: true },
+  "email.maxPerSecond": 1,
   "email.digestHour": 8,
   "email.digestDays": [0, 1, 2, 3, 4, 5, 6],
   "email.lastDigest": null,

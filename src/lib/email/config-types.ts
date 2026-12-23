@@ -2,6 +2,9 @@
 export const PROVIDERS = ["none", "smtp", "resend", "postmark"] as const;
 export type Provider = (typeof PROVIDERS)[number];
 
+/** Highest value allowed for the "Maximum emails per second" setting. */
+export const MAX_EMAILS_PER_SECOND = 100;
+
 export type EmailConfig = {
   provider: Provider;
   fromEmail: string;

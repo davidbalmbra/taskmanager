@@ -6,8 +6,9 @@ import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { requireAdmin, requireUser } from "@/lib/auth";
 import { getSetting, setSetting } from "@/lib/settings";
-import { PROVIDERS, parsePrefs, type EmailEvents, type NotifyPrefs } from "@/lib/email/config-types";
+import { MAX_EMAILS_PER_SECOND, PROVIDERS, parsePrefs, type EmailEvents, type NotifyPrefs } from "@/lib/email/config-types";
 import { sendTemplate } from "@/lib/email/send";
+import { retryEmail } from "@/lib/email/retry";
 import { digestFor, localNow } from "@/lib/email/notify";
 
 type Result = { ok?: boolean; error?: string; message?: string };
@@ -24,6 +25,11 @@ const configSchema = z.object({
     pass: z.string().max(500),
   }),
   apiKey: z.string().trim().max(500),
+  maxPerSecond: z
+    .number("Enter how many emails to send per second.")
+    .int("Emails per second must be a whole number.")
+    .min(1, "Emails per second must be at least 1.")
+    .max(MAX_EMAILS_PER_SECOND, `Emails per second can be at most ${MAX_EMAILS_PER_SECOND}.`),
   appUrl: z.union([z.literal(""), z.url("Enter the full address, like https://tasks.example.com")]),
   timezone: z.string().max(64),
 });
@@ -48,6 +54,7 @@ export async function saveEmailSettingsAction(input: z.input<typeof configSchema
     smtp: { ...d.smtp, pass: d.smtp.pass || prev.smtp.pass },
     apiKey,
   });
+  setSetting("email.maxPerSecond", d.maxPerSecond);
   setSetting("app.url", d.appUrl.replace(/\/+$/, ""));
   setSetting("app.timezone", d.timezone);
   revalidatePath("/settings", "layout");
@@ -84,6 +91,14 @@ export async function sendTestEmailAction(): Promise<Result> {
   const r = await sendTemplate(me.email, "test", { recipientName: me.name });
   revalidatePath("/settings", "layout");
   return r.ok ? { ok: true, message: `Test email sent to ${me.email}.` } : { error: r.error };
+}
+
+/** Sends a failed email from the log again. */
+export async function retryEmailAction(id: number): Promise<Result> {
+  const me = await requireAdmin();
+  const r = await retryEmail(z.number().int().parse(id), me);
+  revalidatePath("/settings", "layout");
+  return r.ok ? { ok: true } : { error: r.error };
 }
 
 export async function sendMyDigestAction(): Promise<Result> {

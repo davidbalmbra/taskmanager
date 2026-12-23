@@ -360,6 +360,9 @@ export const emailLog = sqliteTable("email_log", {
   template: text("template").notNull(),
   status: text("status", { enum: ["sent", "failed", "skipped"] }).notNull(),
   error: text("error"),
+  /** The rendered email, kept only while it's failed so an admin can retry it. Never set for invites and resets: they hold a secret link. */
+  html: text("html"),
+  text: text("text"),
   createdAt: createdAt(),
 });
 

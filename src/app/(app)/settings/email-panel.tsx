@@ -2,12 +2,12 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState, useTransition } from "react";
-import { Link2, Check, CircleSlash, Eye, KeyRound, Mail, Send, Server, Sparkles, Sun } from "lucide-react";
+import { Link2, Check, CircleSlash, Eye, KeyRound, Mail, RotateCw, Send, Server, Sparkles, Sun } from "lucide-react";
 import { Badge, Button, Input, Label, Select, cn } from "@/components/ui";
 import { FormError, Spinner } from "@/components/motion";
 import { Modal } from "@/components/modal";
 import { Toggle } from "@/components/toggle";
-import { saveEmailSettingsAction, sendMyDigestAction, sendTestEmailAction, setDigestScheduleAction, setEmailEventAction } from "@/app/actions/email";
+import { retryEmailAction, saveEmailSettingsAction, sendMyDigestAction, sendTestEmailAction, setDigestScheduleAction, setEmailEventAction } from "@/app/actions/email";
 import { SelectMenu } from "@/components/popover";
 import { SYSTEM_TEMPLATES, TEMPLATE_INFO, type EmailEvents, type Provider } from "@/lib/email/config-types";
 import { Section, SavedNote } from "./section";
@@ -22,6 +22,7 @@ export type EmailPanelProps = {
     hasApiKey: boolean;
   };
   ready: boolean;
+  maxPerSecond: number;
   appUrl: string;
   timezone: string;
   serverTimezone: string;
@@ -29,7 +30,7 @@ export type EmailPanelProps = {
   digestDays: number[];
   events: EmailEvents;
   previews: Record<string, { subject: string; html: string }>;
-  log: { id: number; to: string; subject: string; template: string; status: "sent" | "failed" | "skipped"; error: string | null; createdAt: string }[];
+  log: { id: number; to: string; subject: string; template: string; status: "sent" | "failed" | "skipped"; error: string | null; canRetry: boolean; createdAt: string }[];
 };
 
 const PROVIDER_CARDS: { id: Provider; name: string; text: string; icon: typeof Mail }[] = [
@@ -44,7 +45,7 @@ export function EmailPanel(props: EmailPanelProps) {
     <>
       <ProviderSection {...props} />
       <NotificationsSection events={props.events} previews={props.previews} ready={props.ready} digestHour={props.digestHour} digestDays={props.digestDays} />
-      <LogSection log={props.log} />
+      <LogSection log={props.log} ready={props.ready} />
     </>
   );
 }
@@ -56,6 +57,7 @@ function ProviderSection(props: EmailPanelProps) {
   const [fromName, setFromName] = useState(c.fromName);
   const [smtp, setSmtp] = useState({ host: c.smtp.host, port: String(c.smtp.port), secure: c.smtp.secure, user: c.smtp.user, pass: "" });
   const [apiKey, setApiKey] = useState("");
+  const [maxPerSecond, setMaxPerSecond] = useState(String(props.maxPerSecond));
   const [appUrl, setAppUrl] = useState(props.appUrl);
   const [timezone, setTimezone] = useState(props.timezone);
   const [result, setResult] = useState<{ error?: string; message?: string } | null>(null);
@@ -71,6 +73,7 @@ function ProviderSection(props: EmailPanelProps) {
         fromName,
         smtp: { host: smtp.host, port: Number(smtp.port) || 587, secure: smtp.secure, user: smtp.user, pass: smtp.pass },
         apiKey,
+        maxPerSecond: Number(maxPerSecond),
         appUrl,
         timezone,
       });
@@ -179,6 +182,21 @@ function ProviderSection(props: EmailPanelProps) {
                   </motion.div>
                 )}
               </AnimatePresence>
+
+              <div className="sm:col-span-2">
+                <Label htmlFor="em-rate">Maximum emails per second</Label>
+                <Input
+                  id="em-rate"
+                  inputMode="numeric"
+                  className="w-28"
+                  value={maxPerSecond}
+                  onChange={(e) => setMaxPerSecond(e.target.value.replace(/\D/g, ""))}
+                  aria-describedby="em-rate-help"
+                />
+                <p id="em-rate-help" className="mt-1.5 text-xs text-zinc-500">
+                  Extra emails wait their turn, so none are lost to your provider&apos;s limit.{provider === "resend" && " Resend allows 10 requests per second."}
+                </p>
+              </div>
             </div>
           </motion.div>
         )}
@@ -372,7 +390,27 @@ function DigestSchedule({ hour: initialHour, days: initialDays }: { hour: number
   );
 }
 
-function LogSection({ log }: { log: EmailPanelProps["log"] }) {
+function RetryButton({ id, ready, logged }: { id: number; ready: boolean; logged: string | null }) {
+  const [error, setError] = useState<string>();
+  const [retrying, start] = useTransition();
+  // A send that fails again already shows its reason in the Status column.
+  return (
+    <>
+      <Button
+        type="button"
+        variant="subtle"
+        className="px-2.5 py-1 text-xs"
+        disabled={!ready || retrying}
+        onClick={() => start(async () => setError((await retryEmailAction(id)).error))}
+      >
+        {retrying ? <Spinner /> : <RotateCw size={12} />} Retry
+      </Button>
+      {error && <p role="alert" className="mt-1 max-w-48 text-xs text-red-300">{logged && error.startsWith(logged) ? "Failed again." : error}</p>}
+    </>
+  );
+}
+
+function LogSection({ log, ready }: { log: EmailPanelProps["log"]; ready: boolean }) {
   if (log.length === 0) return null;
   return (
     <Section title="Recent emails" text="The last emails the app tried to send, newest first.">
@@ -384,6 +422,7 @@ function LogSection({ log }: { log: EmailPanelProps["log"] }) {
               <th className="pb-2 font-medium">To</th>
               <th className="pb-2 font-medium">Subject</th>
               <th className="pb-2 font-medium">Status</th>
+              <th className="pb-2"><span className="sr-only">Retry</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/[0.05]">
@@ -404,6 +443,7 @@ function LogSection({ log }: { log: EmailPanelProps["log"] }) {
                   </Badge>
                   {l.error && <p className="mt-1 max-w-xs text-xs text-zinc-500">{l.error}</p>}
                 </td>
+                <td className="py-2 pl-4 text-right">{l.canRetry && <RetryButton id={l.id} ready={ready} logged={l.error} />}</td>
               </tr>
             ))}
           </tbody>

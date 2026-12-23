@@ -6,6 +6,7 @@ import { getSetting } from "@/lib/settings";
 import { themeForUser, workspaceTheme } from "@/lib/themes";
 import type { Theme } from "@/lib/themes/types";
 import type { EmailConfig, TemplateId } from "./config-types";
+import { emailSlot } from "./throttle";
 import { renderTemplate, type Brand, type TemplateData } from "./templates";
 
 export function appUrl() {
@@ -67,6 +68,9 @@ export function emailReady(cfg = getSetting("email.config")) {
   return Boolean(cfg.apiKey);
 }
 
+/** Someone is usually waiting on these, so they go ahead of queued notifications. */
+const URGENT: TemplateId[] = ["invite", "reset", "test"];
+
 type Message = { to: string; subject: string; html: string; text: string };
 
 async function deliver(cfg: EmailConfig, m: Message) {
@@ -114,24 +118,43 @@ function log(entry: typeof schema.emailLog.$inferInsert) {
   if (cutoff) db.delete(schema.emailLog).where(lt(schema.emailLog.id, cutoff.id + 1)).run();
 }
 
+/** Records a send: a new log row, or the result of retrying an existing one. */
+function record(entry: typeof schema.emailLog.$inferInsert, retryOf?: number) {
+  if (retryOf === undefined) return log(entry);
+  getDb().update(schema.emailLog).set({ ...entry, error: entry.error ?? null, html: entry.html ?? null, text: entry.text ?? null }).where(eq(schema.emailLog.id, retryOf)).run();
+}
+
+type SendResult = { ok: boolean; error?: string };
+
 /**
- * Renders a template and sends it. Never throws: failures are logged and returned,
- * so a broken provider never breaks the action that triggered the email.
+ * Sends a rendered email, waiting its turn under the per-second limit. Never throws: failures
+ * are logged and returned. Pass the log row's id as retryOf to update it instead of adding one.
  */
-export async function sendTemplate<K extends TemplateId>(to: string, id: K, data: TemplateData[K], cfg = getSetting("email.config")): Promise<{ ok: boolean; error?: string }> {
-  const msg = renderTemplate(id, data, brand(themeForEmail(to)));
+export async function sendRendered(to: string, id: TemplateId, msg: Omit<Message, "to">, cfg = getSetting("email.config"), retryOf?: number): Promise<SendResult> {
+  const entry = { to, subject: msg.subject, template: id };
   if (!emailReady(cfg)) {
-    log({ to, subject: msg.subject, template: id, status: "skipped", error: "Email isn't set up" });
+    if (retryOf === undefined) record({ ...entry, status: "skipped", error: "Email isn't set up" });
     return { ok: false, error: "Email isn't set up yet." };
   }
   try {
+    await emailSlot(retryOf !== undefined || URGENT.includes(id));
     await deliver(cfg, { to, ...msg });
-    log({ to, subject: msg.subject, template: id, status: "sent" });
+    record({ ...entry, status: "sent" }, retryOf);
     return { ok: true };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
-    log({ to, subject: msg.subject, template: id, status: "failed", error: error.slice(0, 500) });
+    // Invites and resets carry a one-time link, so their content is never stored; a retry makes a new link.
+    const body = id === "invite" || id === "reset" ? {} : { html: msg.html, text: msg.text };
+    record({ ...entry, ...body, status: "failed", error: error.slice(0, 500) }, retryOf);
     console.error(`[email] ${id} to ${to} failed:`, error);
     return { ok: false, error };
   }
+}
+
+/**
+ * Renders a template and sends it. Never throws, so a broken provider never breaks
+ * the action that triggered the email.
+ */
+export async function sendTemplate<K extends TemplateId>(to: string, id: K, data: TemplateData[K], cfg?: EmailConfig, retryOf?: number): Promise<SendResult> {
+  return sendRendered(to, id, renderTemplate(id, data, brand(themeForEmail(to))), cfg, retryOf);
 }
