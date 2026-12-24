@@ -73,6 +73,7 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
     if (v === view) return;
     setViewDir(TASK_VIEWS.indexOf(v) > TASK_VIEWS.indexOf(view) ? 1 : -1);
     setView(v);
+    setFlashes({}); // Old glows would play again in the new view.
     setPicked(new Set()); // Only the list has tick boxes.
     void saveTaskViewAction(personal ? "personal" : projectId, v);
   };

@@ -14,7 +14,7 @@ export const DEFAULT_BOARD_FILTERS: BoardFilters = { who: "any", priority: "any"
  * Ways to look at a task list, in switcher order: list, board, calendar, timeline.
  * Each one needs an entry in VIEWS (src/components/tasks/task-views.tsx).
  */
-export const TASK_VIEWS = ["list", "calendar"] as const;
+export const TASK_VIEWS = ["list", "board", "calendar"] as const;
 export type TaskView = (typeof TASK_VIEWS)[number];
 export const taskViewSchema = z.enum(TASK_VIEWS);
 
