@@ -35,6 +35,7 @@ export type TaskListItem = {
   requesterName: string | null;
   statusId: number | null;
   priority: "low" | "medium" | "high" | "urgent";
+  startDate: string | null;
   dueDate: string | null;
   createdAt: string;
   completedAt: string | null;
@@ -80,6 +81,7 @@ export function listProjectTasks(projectId: string): TaskListItem[] {
     requesterName: t.requesterId ? (reqNames.get(t.requesterId) ?? null) : null,
     statusId: t.statusId,
     priority: t.priority,
+    startDate: t.startDate,
     dueDate: t.dueDate,
     createdAt: t.createdAt.toISOString(),
     completedAt: t.completedAt?.toISOString() ?? null,
@@ -153,6 +155,7 @@ export function getTaskDetail(user: SessionUser, taskId: string) {
     description: task.description,
     statusId: task.statusId,
     priority: task.priority,
+    startDate: task.startDate,
     dueDate: task.dueDate,
     assigneeIds,
     requesterId: task.requesterId,

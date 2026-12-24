@@ -184,6 +184,12 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
               />
             </div>
           </Prop>
+          <Prop label="Start date">
+            <div className="flex items-center gap-2">
+              <div className="w-64 max-w-full"><Input type="date" value={detail.startDate ?? ""} max={detail.dueDate ?? undefined} onChange={(e) => save({ startDate: e.target.value || null })} className="h-9 py-0" aria-label="Start date" /></div>
+              {detail.startDate && <button onClick={() => save({ startDate: null })} className="cursor-pointer text-xs text-zinc-500 hover:text-white">Clear</button>}
+            </div>
+          </Prop>
           <Prop label="Due date">
             <div className="flex items-center gap-2">
               <div className="w-64 max-w-full"><Input type="date" value={detail.dueDate ?? ""} onChange={(e) => save({ dueDate: e.target.value || null })} className="h-9 py-0" aria-label="Due date" /></div>
@@ -524,6 +530,7 @@ function describe(a: TaskDetail["activity"][number]) {
     case "task.description": return "updated the description";
     case "task.status": return <>moved it {d.from ? <>from <b>{d.from}</b> </> : ""}to <b>{d.to}</b></>;
     case "task.priority": return <>set priority to <b>{PRIORITY_META[d.to as Priority]?.label ?? d.to}</b></>;
+    case "task.start": return d.to ? <>set the start date to <b>{d.to}</b></> : "removed the start date";
     case "task.due": return d.to ? <>set the due date to <b>{d.to}</b></> : "removed the due date";
     case "task.assignees": {
       const parts = [];

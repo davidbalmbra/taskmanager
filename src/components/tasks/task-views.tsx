@@ -2,16 +2,17 @@
 
 import { motion } from "motion/react";
 import type { ComponentType } from "react";
-import { CalendarDays, Columns3, List, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChartGantt, Columns3, List, type LucideIcon } from "lucide-react";
 import type { TaskListItem } from "@/lib/tasks";
 import { TASK_VIEWS, type TaskView } from "@/lib/prefs-shared";
 import { cn } from "@/components/ui";
 import type { MemberLite, StatusLite } from "./bits";
 import { CalendarView } from "./calendar-view";
 import { KanbanBoard } from "./kanban-board";
+import { TimelineView } from "./timeline-view";
 
 /** Fields a view can change on a task. */
-export type TaskPatch = Partial<Pick<TaskListItem, "statusId" | "priority" | "assigneeIds" | "dueDate">>;
+export type TaskPatch = Partial<Pick<TaskListItem, "statusId" | "priority" | "assigneeIds" | "startDate" | "dueDate">>;
 
 /** What New task starts with when it is opened from a view, a paste or a quick-add box. */
 export type NewTaskDraft = { statusId?: number; dueDate?: string; title?: string; files?: File[] };
@@ -45,6 +46,7 @@ export const VIEWS: Record<TaskView, { label: string; icon: LucideIcon; Componen
   list: { label: "List", icon: List },
   board: { label: "Board", icon: Columns3, Component: KanbanBoard },
   calendar: { label: "Calendar", icon: CalendarDays, Component: CalendarView },
+  timeline: { label: "Timeline", icon: ChartGantt, Component: TimelineView },
 };
 
 export function ViewSwitcher({ value, onChange }: { value: TaskView; onChange: (v: TaskView) => void }) {

@@ -49,7 +49,7 @@ claude mcp add --transport http taskmanager https://<your-taskmanager>/api/mcp \
 | `list_my_tasks` | Your open tasks across all projects, plus your personal list |
 | `get_task` | One task, with its subtasks, comments and attachment names |
 | `create_tasks` | Adds 1 to 50 tasks to a project in one go |
-| `update_task` | Changes title, description, status, priority, due date or assignees |
+| `update_task` | Changes title, description, status, priority, start date, due date or assignees |
 | `add_comment` | Comments on a task |
 
 You can name a project by its name (for example `Website`) or its id. Use `personal` for your own list.

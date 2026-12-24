@@ -180,6 +180,7 @@ export const tasks = sqliteTable(
     priority: text("priority", { enum: ["low", "medium", "high", "urgent"] })
       .notNull()
       .default("medium"),
+    startDate: text("start_date"), // YYYY-MM-DD; when work begins, never after dueDate
     dueDate: text("due_date"), // YYYY-MM-DD
     createdById: integer("created_by_id").references(() => users.id, {
       onDelete: "set null",

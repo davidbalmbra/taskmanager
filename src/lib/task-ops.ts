@@ -1,7 +1,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { publish } from "@/lib/realtime";
 import { getDb, schema } from "@/lib/db";
@@ -24,6 +24,8 @@ type Upload = { fileName: string; storedName: string; mimeType: string; size: nu
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Dates look like 2026-12-31").nullable();
 
+const START_AFTER_DUE = "The start date can't be after the due date.";
+
 /** Revalidates pages and tells everyone else looking at this project to refresh. */
 export function refresh(projectId: string, actor?: { id: number; name: string }, text?: string, taskId?: string) {
   if (actor) publish({ scope: "project", projectId, taskId, actorId: actor.id, actorName: actor.name, text });
@@ -44,6 +46,7 @@ export const createSchema = z.object({
   description: z.string().max(20000).default(""),
   statusId: z.coerce.number().int().optional(),
   priority: z.enum(PRIORITIES).default("medium"),
+  startDate: z.string().optional(),
   dueDate: z.string().optional(),
   assigneeIds: z.array(z.number().int()).default([]),
   requesterId: z.string().nullable().optional(),
@@ -61,6 +64,8 @@ export function createTask(
   if (!canSeeProject(me, d.projectId)) return { error: "You can't add tasks to this project." };
   const statusId = d.statusId && listStatuses().some((s) => s.id === d.statusId) ? d.statusId : defaultStatusId();
   const due = d.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(d.dueDate) ? d.dueDate : null;
+  const startsOn = d.startDate && /^\d{4}-\d{2}-\d{2}$/.test(d.startDate) ? d.startDate : null;
+  if (startsOn && due && startsOn > due) return { error: START_AFTER_DUE };
   const assignees = validAssignees(d.projectId, d.assigneeIds);
   const requesterId = d.requesterId && requesterExists(d.requesterId) ? d.requesterId : null;
 
@@ -72,6 +77,7 @@ export function createTask(
       description: d.description,
       statusId,
       priority: d.priority,
+      startDate: startsOn,
       dueDate: due,
       createdById: me.id,
       completedAt: isDoneStatus(statusId) ? new Date() : null,
@@ -96,6 +102,7 @@ export const updateSchema = z.object({
   description: z.string().max(20000).optional(),
   statusId: z.number().int().nullable().optional(),
   priority: z.enum(PRIORITIES).optional(),
+  startDate: dateSchema.optional(),
   dueDate: dateSchema.optional(),
   assigneeIds: z.array(z.number().int()).optional(),
   requesterId: z.string().nullable().optional(),
@@ -108,6 +115,18 @@ export function updateTask(me: SessionUser, taskId: string, patch: z.input<typeo
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const p = parsed.data;
   const db = getDb();
+  const due = p.dueDate === undefined ? task.dueDate : p.dueDate;
+  let startsOn = p.startDate === undefined ? task.startDate : p.startDate;
+  if (startsOn && due && startsOn > due) {
+    if (p.startDate) return { error: START_AFTER_DUE };
+    // Only the due date moved, to before the start: bring the start along.
+    startsOn = due;
+  }
+  if (task.recurrenceId && due && due !== task.dueDate) {
+    const clash = db.select({ id: schema.tasks.id }).from(schema.tasks)
+      .where(and(eq(schema.tasks.recurrenceId, task.recurrenceId), eq(schema.tasks.dueDate, due), ne(schema.tasks.id, taskId))).get();
+    if (clash) return { error: "This repeating task already has a copy due that day." };
+  }
   const statuses = listStatuses();
   const set: Partial<typeof schema.tasks.$inferInsert> = { updatedAt: new Date() };
   const log = (type: string, data: Record<string, unknown>) => logActivity({ projectId: task.projectId, taskId, userId: me.id, type, data });
@@ -141,6 +160,10 @@ export function updateTask(me: SessionUser, taskId: string, patch: z.input<typeo
     set.priority = p.priority;
     log("task.priority", { from: task.priority, to: p.priority });
     notice("priority", { from: task.priority, to: p.priority });
+  }
+  if (startsOn !== task.startDate) {
+    set.startDate = startsOn;
+    log("task.start", { from: task.startDate, to: startsOn });
   }
   if (p.dueDate !== undefined && p.dueDate !== task.dueDate) {
     // A repeating schedule has at most one task per day (a unique index), so don't stack two.

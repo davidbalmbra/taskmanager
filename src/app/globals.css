@@ -69,3 +69,23 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Timeline view: light sweeping along bars under way, and marching stripes after a missed due date. */
+.tm-late {
+  background-image: repeating-linear-gradient(-45deg, #f87171 0 5px, #f8717140 5px 10px);
+  background-size: 14.142px 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tm-sheen {
+    background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-white) 28%, transparent), transparent);
+    animation: tm-sheen 3.4s ease-in-out infinite;
+  }
+  .tm-late { animation: tm-late 0.9s linear infinite; }
+}
+@keyframes tm-sheen {
+  from { transform: translateX(-110%); }
+  60%, to { transform: translateX(320%); }
+}
+@keyframes tm-late {
+  to { background-position-x: 14.142px; }
+}

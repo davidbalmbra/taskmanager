@@ -26,6 +26,7 @@ export async function createTaskAction(form: FormData): Promise<Result> {
     description: String(form.get("description") ?? ""),
     statusId: form.get("statusId") ? Number(form.get("statusId")) : undefined,
     priority: (form.get("priority") || undefined) as Priority | undefined,
+    startDate: form.get("startDate") ? String(form.get("startDate")) : undefined,
     dueDate: form.get("dueDate") ? String(form.get("dueDate")) : undefined,
     assigneeIds: form.getAll("assignees").map(Number),
     requesterId: form.get("requesterId") ? String(form.get("requesterId")) : null,

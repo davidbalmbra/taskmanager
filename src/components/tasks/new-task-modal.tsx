@@ -52,6 +52,7 @@ function NewTaskForm({ onClose, projectId, statuses, members, personal, initialS
   const [priority, setPriority] = useState<Priority>("medium");
   const [statusId, setStatusId] = useState<number>(initialStatusId ?? statuses[0]?.id ?? -1);
   const [assignees, setAssignees] = useState<number[]>([]);
+  const [startDate, setStartDate] = useState("");
   const [dueDate, setDueDate] = useState(initialDueDate ?? "");
   const [requesterId, setRequesterId] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>(initialFiles ?? []);
@@ -125,6 +126,7 @@ function NewTaskForm({ onClose, projectId, statuses, members, personal, initialS
       fd.set("description", description);
       fd.set("statusId", String(statusId));
       fd.set("priority", priority);
+      if (startDate) fd.set("startDate", startDate);
       if (dueDate) fd.set("dueDate", dueDate);
       if (requesterId) fd.set("requesterId", requesterId);
       assignees.forEach((a) => fd.append("assignees", String(a)));
@@ -166,7 +168,7 @@ function NewTaskForm({ onClose, projectId, statuses, members, personal, initialS
         <Textarea id="nt-desc" name="description" placeholder="Add details, links or steps (optional)" value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div className={repeat ? "col-span-2" : undefined}>
+        <div className="col-span-2">
           <Label>Status</Label>
           <SelectMenu
             label="Status"
@@ -175,6 +177,12 @@ function NewTaskForm({ onClose, projectId, statuses, members, personal, initialS
             options={statuses.map((s) => ({ value: s.id, label: s.name, icon: <StatusDot c={s.color} /> }))}
           />
         </div>
+        {!repeat && (
+          <div>
+            <Label htmlFor="nt-start">Start date</Label>
+            <Input id="nt-start" name="startDate" type="date" value={startDate} max={dueDate || undefined} onChange={(e) => setStartDate(e.target.value)} className="[color-scheme:inherit]" />
+          </div>
+        )}
         {!repeat && (
           <div>
             <Label htmlFor="nt-due">Due date</Label>

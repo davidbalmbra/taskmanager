@@ -184,6 +184,7 @@ export function buildMcpServer(ctx: Ctx) {
           title: t.title,
           status: t.statusId ? statusName.get(t.statusId) : null,
           priority: t.priority,
+          startDate: t.startDate ?? undefined,
           dueDate: t.dueDate,
           assignees: t.assigneeIds.map((id) => names.get(id)).filter(Boolean),
           comments: t.commentCount || undefined,
@@ -235,6 +236,7 @@ export function buildMcpServer(ctx: Ctx) {
         project: personal ? "Personal tasks" : project?.name,
         status: t.statusId ? statusName.get(t.statusId) : null,
         priority: t.priority,
+        startDate: t.startDate ?? undefined,
         dueDate: t.dueDate,
         assignees: t.assigneeIds.map((id) => names.get(id)),
         requestedBy: t.requester ? `${t.requester.name} <${t.requester.email}>` : undefined,
@@ -268,6 +270,7 @@ export function buildMcpServer(ctx: Ctx) {
     title: z.string().min(1).max(200),
     description: z.string().max(20000).optional().describe("Details, in plain text"),
     priority: z.enum(PRIORITIES).optional().describe("Defaults to medium"),
+    startDate: dateField.optional().describe("When work begins, for the timeline; not after the due date"),
     dueDate: dateField.optional(),
     status: z.string().optional().describe("Status name; defaults to the workspace's default status"),
     assignees: z.array(z.string()).optional().describe('People to assign: "me", names or emails of project members'),
@@ -311,6 +314,7 @@ export function buildMcpServer(ctx: Ctx) {
           title: t.title,
           description: t.description ?? "",
           priority: t.priority,
+          startDate: t.startDate ?? undefined,
           dueDate: t.dueDate,
           statusId: t.statusId,
           assigneeIds: t.assigneeIds,
@@ -327,13 +331,14 @@ export function buildMcpServer(ctx: Ctx) {
     "update_task",
     {
       title: "Update task",
-      description: "Changes a task's title, description, status, priority, due date, assignees or requester. Only the fields you pass change. To complete a task, set its status to a done status.",
+      description: "Changes a task's title, description, status, priority, start date, due date, assignees or requester. Only the fields you pass change. To complete a task, set its status to a done status.",
       inputSchema: z.object({
         taskId: z.string(),
         title: z.string().min(1).max(200).optional(),
         description: z.string().max(20000).optional(),
         status: z.string().optional().describe("Status name"),
         priority: z.enum(PRIORITIES).optional(),
+        startDate: dateField.nullable().optional().describe("YYYY-MM-DD, or null to clear"),
         dueDate: dateField.nullable().optional().describe("YYYY-MM-DD, or null to clear"),
         assignees: z.array(z.string()).optional().describe('Replaces the assignee list: "me", names or emails. [] clears it.'),
         requestedBy: requesterField.nullable().optional().describe("Who asked for it (email, plus name if new), or null to clear"),
@@ -352,6 +357,7 @@ export function buildMcpServer(ctx: Ctx) {
       if (a.title !== undefined) patch.title = a.title;
       if (a.description !== undefined) patch.description = a.description;
       if (a.priority !== undefined) patch.priority = a.priority;
+      if (a.startDate !== undefined) patch.startDate = a.startDate;
       if (a.dueDate !== undefined) patch.dueDate = a.dueDate;
       if (a.status !== undefined) {
         const s = findStatus(a.status);

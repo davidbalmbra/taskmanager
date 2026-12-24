@@ -25,6 +25,7 @@ function verb(a: ActivityItem) {
     case "task.description": return "updated the description of";
     case "task.status": return <>moved to <b className="font-medium text-zinc-200">{d.to}</b></>;
     case "task.priority": return <>set {PRIORITY_META[d.to as Priority]?.label.toLowerCase() ?? d.to} priority on</>;
+    case "task.start": return d.to ? "changed the start date of" : "removed the start date from";
     case "task.due": return d.to ? "changed the due date of" : "removed the due date from";
     case "task.assignees": return (d.added as string[])?.length ? <>assigned <b className="font-medium text-zinc-200">{(d.added as string[]).join(", ")}</b> to</> : "changed assignees on";
     case "task.attached": return "attached files to";
