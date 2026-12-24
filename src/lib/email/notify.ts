@@ -71,7 +71,7 @@ export async function notifyStatus(actor: SessionUser, taskId: string, from: str
 async function notifyRequester(actor: SessionUser, taskId: string, from: string | null, to: string, done: boolean) {
   if (!getSetting("email.events").requester || !emailReady()) return;
   const r = getDb()
-    .select({ name: schema.requesters.name, email: schema.requesters.email, token: schema.requesters.unsubscribeToken, off: schema.requesters.unsubscribedAt, bell: schema.statuses.notifyRequester })
+    .select({ name: schema.requesters.name, email: schema.requesters.email, token: schema.requesters.unsubscribeToken, off: schema.requesters.unsubscribedAt, pageToken: schema.requesters.pageToken, pageOn: schema.requesters.pageEnabled, bell: schema.statuses.notifyRequester })
     .from(schema.tasks)
     .innerJoin(schema.requesters, eq(schema.requesters.id, schema.tasks.requesterId))
     .leftJoin(schema.statuses, eq(schema.statuses.id, schema.tasks.statusId))
@@ -89,6 +89,7 @@ async function notifyRequester(actor: SessionUser, taskId: string, from: string 
     to,
     done,
     unsubscribeUrl: `${appUrl()}/unsubscribe/${r.token}`,
+    pageUrl: r.pageOn && r.pageToken && appUrl() && getSetting("requests.config").linkInEmails ? `${appUrl()}/r/${r.pageToken}` : undefined,
   });
 }
 

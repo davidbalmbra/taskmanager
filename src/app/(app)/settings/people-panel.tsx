@@ -2,21 +2,28 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useState, useTransition } from "react";
-import { Bell, BellOff, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Bell, BellOff, Link2Off, PanelTop, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { deleteRequesterAction, updateRequesterAction } from "@/app/actions/requesters";
 import type { RequesterLite } from "@/lib/requesters";
 import { PersonModal } from "@/components/tasks/requester-picker";
 import { FormError } from "@/components/motion";
 import { Avatar, Button, cn } from "@/components/ui";
+import type { PersonPage, RequestsConfig } from "@/lib/request-pages-shared";
 import { Section } from "./section";
+import { CopyIcon, PersonPageModal, useCopy, type PageChoices } from "./person-page-modal";
+import { RequestPagesSection } from "./request-pages-section";
 
 export type Person = RequesterLite & { tasks: number };
 
+/** Request page details, for admins only. */
+export type PagesProps = PageChoices & { baseUrl: string; byPerson: Record<string, PersonPage>; config: RequestsConfig; users: { id: number; name: string }[] };
+
 /** Settings > People: everyone tasks can be "requested by", with their email switch. */
-export function PeoplePanel({ people: initial, isAdmin }: { people: Person[]; isAdmin: boolean }) {
+export function PeoplePanel({ people: initial, isAdmin, pages }: { people: Person[]; isAdmin: boolean; pages: PagesProps | null }) {
   const [people, setPeople] = useState(initial);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Person | "new" | null>(null);
+  const [paging, setPaging] = useState<Person | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, start] = useTransition();
@@ -41,6 +48,7 @@ export function PeoplePanel({ people: initial, isAdmin }: { people: Person[]; is
   };
 
   return (
+    <>
     <Section
       title="People"
       text="The people tasks can be requested by. They don't sign in. They're emailed when a task they requested moves to a status with the bell on (Settings › Statuses), with a link to unsubscribe."
@@ -85,6 +93,7 @@ export function PeoplePanel({ people: initial, isAdmin }: { people: Person[]; is
                 >
                   {p.unsubscribed ? <BellOff size={12} /> : <Bell size={12} />} {p.unsubscribed ? "Unsubscribed" : "Emails on"}
                 </button>
+                {pages?.byPerson[p.id] && <PageButtons page={pages.byPerson[p.id]} baseUrl={pages.baseUrl} name={p.name} onOpen={() => setPaging(p)} />}
                 <button type="button" onClick={() => setEditing(p)} className="cursor-pointer rounded-lg p-1.5 text-zinc-500 hover:bg-white/5 hover:text-white" title="Edit"><Pencil size={14} /></button>
                 {isAdmin &&
                   (confirm === p.id ? (
@@ -121,5 +130,29 @@ export function PeoplePanel({ people: initial, isAdmin }: { people: Person[]; is
         }}
       />
     </Section>
+    {pages && (
+      <>
+        <RequestPagesSection config={pages.config} projects={pages.projects} users={pages.users} />
+        <PersonPageModal person={paging} page={paging ? pages.byPerson[paging.id] : undefined} baseUrl={pages.baseUrl} choices={pages} onClose={() => setPaging(null)} />
+      </>
+    )}
+    </>
+  );
+}
+
+/** Copy the link to someone's request page, or open its settings. */
+function PageButtons({ page, baseUrl, name, onOpen }: { page: PersonPage; baseUrl: string; name: string; onOpen: () => void }) {
+  const { copied, copy } = useCopy();
+  return (
+    <span className="flex items-center rounded-full border border-white/10 bg-white/[0.03] text-xs text-zinc-300">
+      <button type="button" onClick={onOpen} title={`${name}'s request page`} className="flex cursor-pointer items-center gap-1.5 rounded-l-full py-1 pl-2.5 pr-2 hover:bg-white/5 hover:text-white">
+        {page.enabled ? <PanelTop size={12} /> : <Link2Off size={12} className="text-amber-300" />} {page.enabled ? "Page" : "Page off"}
+      </button>
+      {page.enabled && (
+        <button type="button" onClick={() => copy(`${baseUrl}/r/${page.token}`)} title="Copy the link to their page" aria-label={`Copy the link to ${name}'s page`} className="flex cursor-pointer items-center rounded-r-full border-l border-white/10 py-1.5 pl-2 pr-2.5 hover:bg-white/5 hover:text-white">
+          <CopyIcon copied={copied} size={12} />
+        </button>
+      )}
+    </span>
   );
 }

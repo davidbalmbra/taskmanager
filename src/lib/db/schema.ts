@@ -15,6 +15,11 @@ const uuidPk = () =>
     .primaryKey()
     .$defaultFn(() => crypto.randomUUID());
 
+/** 96 random hex characters: too long to guess, since the link is the only key to a person's page. */
+export function newPageToken() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(48)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 const createdAt = () =>
   integer("created_at", { mode: "timestamp" })
     .notNull()
@@ -211,6 +216,16 @@ export const requesters = sqliteTable(
     /** Secret for the unsubscribe link in their emails. */
     unsubscribeToken: text("unsubscribe_token").notNull().unique().$defaultFn(() => crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "")),
     unsubscribedAt: integer("unsubscribed_at", { mode: "timestamp" }),
+    /** Secret in the address of their own request page, /r/{token}. */
+    pageToken: text("page_token").unique().$defaultFn(newPageToken),
+    pageEnabled: integer("page_enabled", { mode: "boolean" }).notNull().default(true),
+    /** A note from the team at the top of their page. */
+    pageMessage: text("page_message").notNull().default(""),
+    /** Theme of their page; null follows the workspace default. */
+    pageTheme: text("page_theme"),
+    /** Where their new requests go; null uses the workspace choice. */
+    pageProjectId: text("page_project_id").references((): AnySQLiteColumn => projects.id, { onDelete: "set null" }),
+    pageViewedAt: integer("page_viewed_at", { mode: "timestamp" }),
     createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },

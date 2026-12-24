@@ -19,6 +19,8 @@ export interface Settings {
   "app.timezone": string;
   "email.config": EmailConfig;
   "email.events": EmailEvents;
+  /** Request pages: where new requests go, who gets them, and whether update emails link to the page. */
+  "requests.config": { projectId: string | null; assigneeId: number | null; linkInEmails: boolean };
   /** The most emails the app sends in one second; the rest wait their turn. */
   "email.maxPerSecond": number;
   /** Local hour (0-23) the daily digest goes out. */
@@ -48,6 +50,7 @@ const DEFAULTS: Settings = {
   "app.timezone": "",
   "email.config": { provider: "none", fromEmail: "", fromName: "", smtp: { host: "", port: 587, secure: false, user: "", pass: "" }, apiKey: "" },
   "email.events": { assigned: true, status: true, comment: true, digest: true, requester: true },
+  "requests.config": { projectId: null, assigneeId: null, linkInEmails: true },
   "email.maxPerSecond": 1,
   "email.digestHour": 8,
   "email.digestDays": [0, 1, 2, 3, 4, 5, 6],

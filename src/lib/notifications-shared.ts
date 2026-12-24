@@ -3,6 +3,7 @@ import { z } from "zod";
 /** Kinds of in-app notification people can turn on and off for themselves. */
 export const NOTIFICATION_KINDS = {
   assigned: { label: "Assignments", text: "When someone assigns you a task or takes you off one." },
+  request: { label: "New requests", text: "When someone sends a request from their own page to one of your projects." },
   comment: { label: "Comments and files", text: "New comments and files on tasks you're on." },
   status: { label: "Status changes", text: "When a task you're on moves to another status." },
   change: { label: "Other changes", text: "New due dates, priorities and subtasks, finished tick-lists, and deleted tasks." },
@@ -15,6 +16,7 @@ export type NotificationPrefs = Record<NotificationKind, boolean>;
 
 export const notificationPrefsSchema = z.object({
   assigned: z.boolean().default(true),
+  request: z.boolean().default(true),
   comment: z.boolean().default(true),
   status: z.boolean().default(true),
   change: z.boolean().default(true),
@@ -26,6 +28,7 @@ export const notificationPrefsSchema = z.object({
 export const TYPE_KIND = {
   assigned: "assigned",
   unassigned: "assigned",
+  requested: "request",
   comment: "comment",
   attached: "comment",
   status: "status",
@@ -55,6 +58,8 @@ export type NotificationData = {
   titles?: string[];
   dueDate?: string;
   role?: "admin" | "member";
+  /** Who sent a request: they have no account, so no actor. */
+  by?: string;
 };
 
 export type NotificationItem = {

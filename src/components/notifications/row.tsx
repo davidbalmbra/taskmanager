@@ -2,7 +2,7 @@
 
 import { useRef, type ReactNode, type Ref } from "react";
 import { motion, useMotionValue, useReducedMotion, useTransform, type TargetAndTransition } from "motion/react";
-import { AlarmClock, CalendarClock, CircleCheckBig, Flag, Flame, FolderPlus, ListChecks, ListPlus, MailOpen, MessageCircle, MoveRight, Paperclip, ShieldCheck, Trash2, UserMinus, UserPlus, X, Mail } from "lucide-react";
+import { AlarmClock, CalendarClock, CircleCheckBig, Flag, Flame, FolderPlus, Inbox, ListChecks, ListPlus, MailOpen, MessageCircle, MoveRight, Paperclip, ShieldCheck, Trash2, UserMinus, UserPlus, X, Mail } from "lucide-react";
 import { Avatar, cn } from "../ui";
 import { color } from "@/lib/colors";
 import { PRIORITY_META, type Priority } from "@/lib/task-meta";
@@ -18,6 +18,7 @@ const slide: TargetAndTransition = { x: [0, 4, -2, 0] };
 const LOOK: Record<NotificationType, Look> = {
   assigned: { icon: UserPlus, tint: "#a78bfa", move: pop },
   unassigned: { icon: UserMinus, tint: "#94a3b8", move: slide },
+  requested: { icon: Inbox, tint: "#e879f9", move: hop },
   comment: { icon: MessageCircle, tint: "#38bdf8", move: hop },
   attached: { icon: Paperclip, tint: "#22d3ee", move: wiggle },
   status: { icon: MoveRight, tint: "#60a5fa", move: slide },
@@ -51,6 +52,7 @@ function Sentence({ n }: { n: NotificationItem }) {
   switch (n.type) {
     case "assigned": return <>{who} assigned you {task}</>;
     case "unassigned": return <>{who} took you off {task}</>;
+    case "requested": return <><B>{d.by ?? "Someone"}</B> requested {task}</>;
     case "comment": return <>{who} commented on {task}</>;
     case "attached": return <>{who} attached {d.files === 1 ? "a file" : `${d.files} files`} to {task}</>;
     case "status": return <>{who} moved {task} to <B>{d.to}</B></>;

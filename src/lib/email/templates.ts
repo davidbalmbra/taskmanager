@@ -42,8 +42,8 @@ export type TemplateData = {
   assigned: { recipientName: string; actorName: string; task: TaskRef };
   status: { recipientName: string; actorName: string; task: TaskRef; from: string | null; to: string };
   comment: { recipientName: string; actorName: string; task: TaskRef; comment: string; files: number };
-  /** To someone outside the app who asked for the task, so no links into the app. */
-  requester: { recipientName: string; actorName: string; task: TaskRef; from: string | null; to: string; done: boolean; unsubscribeUrl: string };
+  /** To someone outside the app who asked for the task, so the only link is to their own request page. */
+  requester: { recipientName: string; actorName: string; task: TaskRef; from: string | null; to: string; done: boolean; unsubscribeUrl: string; pageUrl?: string };
   digest: { recipientName: string; missed: TaskRef[]; overdue: TaskRef[]; today: TaskRef[]; soon: TaskRef[]; later: TaskRef[]; undated: TaskRef[] };
   invite: { inviterName: string; email: string; url: string; role: "admin" | "user"; projects: string[]; expiresDays: number };
   reset: { recipientName: string; actorName: string; url: string; expiresHours: number };
@@ -153,10 +153,10 @@ export function renderTemplate<K extends TemplateId>(id: K, data: TemplateData[K
         html: layout(b, {
           preheader: d.done ? `${d.actorName} marked it ${d.to}` : `${d.actorName} moved it to ${d.to}`,
           heading: d.done ? "Your request is done ✓" : "An update on your request",
-          body: p(`Hi ${esc(first(d.recipientName))}, ${intro.replace(/^T/, "t")}`) + p(`Updated by <strong>${esc(d.actorName)}</strong>.`) + `<div style="margin:16px 0 0">${move}</div>` + taskCard(b, { ...d.task, statusName: null }),
+          body: p(`Hi ${esc(first(d.recipientName))}, ${intro.replace(/^T/, "t")}`) + p(`Updated by <strong>${esc(d.actorName)}</strong>.`) + `<div style="margin:16px 0 0">${move}</div>` + taskCard(b, { ...d.task, statusName: null }) + (d.pageUrl ? button(b, d.pageUrl, "See all your requests") : ""),
           footer: `You're getting this because you requested this task. <a href="${esc(d.unsubscribeUrl)}" style="color:${b.c.muted}">Unsubscribe</a>.`,
         }),
-        text: `Hi ${first(d.recipientName)},\n\n${intro.replace(/<[^>]+>/g, "")} Updated by ${d.actorName}.\n${d.from ?? "No status"} → ${d.to}\n\n${textTask(d.task)}\n\nUnsubscribe: ${d.unsubscribeUrl}\n`,
+        text: `Hi ${first(d.recipientName)},\n\n${intro.replace(/<[^>]+>/g, "")} Updated by ${d.actorName}.\n${d.from ?? "No status"} → ${d.to}\n\n${textTask(d.task)}\n${d.pageUrl ? `\nAll your requests: ${d.pageUrl}\n` : ""}\nUnsubscribe: ${d.unsubscribeUrl}\n`,
       };
     }
     case "comment": {
@@ -295,7 +295,7 @@ export function sampleData(appUrl: string, recipientName: string): TemplateData 
   return {
     assigned: { recipientName, actorName: "Alex Morgan", task: main },
     status: { recipientName, actorName: "Alex Morgan", task: main, from: "In progress", to: "In review" },
-    requester: { recipientName: "Sam Taylor", actorName: "Alex Morgan", task: { ...main, url: "" }, from: "In review", to: "Done", done: true, unsubscribeUrl: `${appUrl}/unsubscribe/sample` },
+    requester: { recipientName: "Sam Taylor", actorName: "Alex Morgan", task: { ...main, url: "" }, from: "In review", to: "Done", done: true, unsubscribeUrl: `${appUrl}/unsubscribe/sample`, pageUrl: `${appUrl}/r/sample` },
     comment: { recipientName, actorName: "Alex Morgan", task: main, comment: "Looks great! Could we try the headline in the brand colour?\nAlso added a darker variant.", files: 1 },
     digest: {
       recipientName,

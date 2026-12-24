@@ -14,8 +14,8 @@ import { AccountPanel } from "./account-panel";
 import { EmailPanel, type EmailPanelProps } from "./email-panel";
 import type { NotifyPrefs } from "@/lib/email/config-types";
 import { ClaudePanel, type ClaudePanelProps } from "./claude-panel";
-import { PeoplePanel, type Person } from "./people-panel";
 import { BackupsPanel, type BackupsPanelProps } from "./backups-panel";
+import { PeoplePanel, type PagesProps, type Person } from "./people-panel";
 
 type Props = {
   initialTab?: string;
@@ -32,6 +32,7 @@ type Props = {
   claude: ClaudePanelProps;
   people: Person[];
   backups: BackupsPanelProps | null;
+  pages: PagesProps | null;
 };
 
 export function SettingsView(props: Props) {
@@ -76,7 +77,7 @@ export function SettingsView(props: Props) {
             />
           )}
           {tab === "account" && <AccountPanel me={props.me} notify={props.notify} />}
-          {tab === "people" && <PeoplePanel people={props.people} isAdmin={props.isAdmin} />}
+          {tab === "people" && <PeoplePanel people={props.people} isAdmin={props.isAdmin} pages={props.pages} />}
           {tab === "claude" && <ClaudePanel {...props.claude} />}
           {tab === "application" && <WorkspacePanel appName={props.appName} />}
           {tab === "statuses" && <StatusesPanel statuses={props.statuses} taskCounts={props.taskCounts} />}

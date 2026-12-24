@@ -519,6 +519,7 @@ function describe(a: TaskDetail["activity"][number]) {
   const d = a.data as Record<string, string | string[] | null>;
   switch (a.type) {
     case "task.created": return "created this task";
+    case "task.requested": return "asked for this on their request page";
     case "task.renamed": return <>renamed it to <b>{d.to}</b></>;
     case "task.description": return "updated the description";
     case "task.status": return <>moved it {d.from ? <>from <b>{d.from}</b> </> : ""}to <b>{d.to}</b></>;
@@ -553,7 +554,7 @@ function Timeline({ items }: { items: TaskDetail["activity"] }) {
             <span className="text-amber-200/90">Still open on {formatDay(String((a.data as { day?: string }).day ?? ""))}, so no new copy was made that day</span>
           ) : (
             <>
-              <span className="text-zinc-200">{a.userName ?? "Someone"}</span> <span className="text-zinc-400">{describe(a)}</span>
+              <span className="text-zinc-200">{a.userName ?? (typeof a.data.by === "string" ? a.data.by : "Someone")}</span> <span className="text-zinc-400">{describe(a)}</span>
             </>
           )}
           <div className="text-xs text-zinc-600">{ago(a.createdAt)}</div>

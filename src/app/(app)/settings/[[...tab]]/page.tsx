@@ -10,6 +10,8 @@ import { MCP_TOOL_SUMMARY } from "@/lib/mcp/server";
 import { listThemes, themeForUser, workspaceTheme } from "@/lib/themes";
 import { listStatuses } from "@/lib/tasks";
 import { listRequestersWithCounts } from "@/lib/requesters";
+import { listPersonPages } from "@/lib/request-pages";
+import { listVisibleProjects } from "@/lib/access";
 import { count } from "drizzle-orm";
 import { PageHeader } from "@/components/page-header";
 import { SettingsView } from "../settings-view";
@@ -96,6 +98,23 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
     };
   }
 
+  // Links to people's request pages show requests from every project, so only admins get them.
+  let pages = null;
+  if (isAdmin) {
+    const config = getSetting("requests.config");
+    const projects = listVisibleProjects(user).filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.name }));
+    const target = projects.find((p) => p.id === config.projectId);
+    pages = {
+      baseUrl: baseUrl(await headers()),
+      byPerson: listPersonPages(),
+      config: { ...config, projectId: target?.id ?? null },
+      projects,
+      users: getDb().select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(eq(schema.users.active, true)).orderBy(schema.users.name).all(),
+      themes: listThemes().map((t) => ({ id: t.id, name: t.name, colors: [t.colors.accent["500"], t.colors.accent2["500"]] as [string, string] })),
+      defaultProjectName: target?.name ?? "Requests",
+    };
+  }
+
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader title="Settings" subtitle={isAdmin ? "The application, appearance, your account, people and Claude." : "Appearance, your account, people and Claude."} />
@@ -124,6 +143,7 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
         }}
         people={listRequestersWithCounts()}
         backups={isAdmin ? backupOverview() : null}
+        pages={pages}
         notify={{ prefs: parsePrefs(me.notifyPrefs), emailOn: ready, events: { assigned: events.assigned, status: events.status, comment: events.comment, digest: events.digest } }}
       />
     </div>

@@ -209,7 +209,7 @@ function PersonForm({ person, initialName, initialEmail, onClose, onSaved }: { p
           </div>
         </div>
       )}
-      {!person && <p className="text-xs text-zinc-500">TheyThey&apos;ll get an email whenever a task they requested changes status, with a link to unsubscribe.apos;re emailed when a task they requested reaches a status with the bell on (Settings › Statuses), with a link to unsubscribe.</p>}
+      {!person && <p className="text-xs text-zinc-500">They&apos;re emailed when a task they requested reaches a status with the bell on (Settings › Statuses), with a link to unsubscribe.</p>}
       <FormError message={error} />
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>

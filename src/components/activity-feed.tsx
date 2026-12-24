@@ -20,6 +20,7 @@ function verb(a: ActivityItem) {
   const d = a.data as Record<string, string | string[] | null>;
   switch (a.type) {
     case "task.created": return "added";
+    case "task.requested": return "requested";
     case "task.renamed": return "renamed";
     case "task.description": return "updated the description of";
     case "task.status": return <>moved to <b className="font-medium text-zinc-200">{d.to}</b></>;
@@ -52,12 +53,14 @@ export function ActivityFeed({ items }: { items: ActivityItem[] }) {
       <AnimatePresence initial={false}>
         {items.map((a, i) => {
           const href = a.taskId && a.type !== "task.deleted" ? (a.personal ? `/personal/${a.taskId}` : `/projects/${a.projectId}/${a.taskId}`) : null;
+          // People without a login (request pages) have no actor, so their name comes with the entry.
+          const actor = a.actor ?? (typeof a.data.by === "string" ? a.data.by : null);
           const body = (
             <>
-              <Avatar name={a.actor ?? "?"} userId={a.actorId} size={26} />
+              <Avatar name={actor ?? "?"} userId={a.actorId} size={26} />
               <div className="min-w-0 flex-1 text-sm leading-snug">
                 <p className="text-zinc-400">
-                  <b className="font-medium text-zinc-100">{a.actor?.split(" ")[0] ?? "Someone"}</b> {verb(a)}{" "}
+                  <b className="font-medium text-zinc-100">{actor?.split(" ")[0] ?? "Someone"}</b> {verb(a)}{" "}
                   <span className="text-zinc-100">“{a.taskTitle ?? "a task"}”</span>
                 </p>
                 <p suppressHydrationWarning className="mt-0.5 flex items-center gap-1.5 text-[11px] text-zinc-500">

@@ -78,6 +78,13 @@
       "when": 1798120539486,
       "tag": "0010_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798120862438,
+      "tag": "0011_request_pages",
+      "breakpoints": true
     }
   ]
 }
