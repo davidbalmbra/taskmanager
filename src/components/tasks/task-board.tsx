@@ -1,23 +1,24 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useState, useTransition } from "react";
 import { LIVE_EVENT } from "@/components/live-updates";
 import { useRouter } from "next/navigation";
 import { Check, ChevronRight, ListTodo, Minus, MessageSquare, Paperclip, LayoutTemplate, Plus, Repeat, Search, X } from "lucide-react";
 import type { TaskListItem } from "@/lib/tasks";
 import { PRIORITIES, PRIORITY_META, type Priority } from "@/lib/task-meta";
-import { bulkDeleteTasksAction, bulkUpdateTasksAction, createTaskAction, toggleTaskDoneAction, updateTaskAction } from "@/app/actions/tasks";
+import { bulkDeleteTasksAction, bulkUpdateTasksAction, toggleTaskDoneAction, updateTaskAction } from "@/app/actions/tasks";
 import { BulkBar, type BulkChange } from "./bulk-bar";
 import { Button, Card, Input, cn } from "@/components/ui";
 import { SelectMenu } from "@/components/popover";
-import { saveBoardFiltersAction } from "@/app/actions/prefs";
-import { DEFAULT_BOARD_FILTERS, type BoardFilters } from "@/lib/prefs-shared";
+import { saveBoardFiltersAction, saveTaskViewAction } from "@/app/actions/prefs";
+import { DEFAULT_BOARD_FILTERS, TASK_VIEWS, type BoardFilters, type TaskView } from "@/lib/prefs-shared";
 import { FilterMenu } from "./filter-menu";
-import { Spinner } from "@/components/motion";
 import { DoneCheck, DueChip, PriorityIcon, StatusDot, StatusPill, type MemberLite, type StatusLite } from "./bits";
 import { NewTaskModal } from "./new-task-modal";
 import { clipboardFiles } from "./file-drop";
+import { QuickAdd } from "./quick-add";
+import { VIEWS, ViewSwitcher, type NewTaskDraft, type TaskPatch } from "./task-views";
 import { RepeatsModal } from "./repeats-modal";
 import { AssigneeMenu } from "./assignee-menu";
 
@@ -33,10 +34,12 @@ type Props = {
   personal?: boolean;
   /** This user's saved filters for this list. */
   initialFilters?: BoardFilters | null;
+  /** The view this user last used for this list. */
+  initialView?: TaskView;
 };
-type Patch = { id: string; removed?: boolean } & Partial<Pick<TaskListItem, "statusId" | "priority" | "assigneeIds" | "dueDate">>;
+type Patch = { id: string; removed?: boolean } & TaskPatch;
 
-export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath = `/projects/${projectId}`, personal = false, initialFilters }: Props) {
+export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath = `/projects/${projectId}`, personal = false, initialFilters, initialView = "list" }: Props) {
   const router = useRouter();
   const [, start] = useTransition();
   const [optimistic, apply] = useOptimistic(tasks, (list, patches: Patch | Patch[]) => {
@@ -63,13 +66,22 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
     setFilters(f);
     void saveBoardFiltersAction(personal ? "personal" : projectId, f);
   };
+  const [view, setView] = useState<TaskView>(initialView);
+  const [viewDir, setViewDir] = useState(1);
+  const changeView = (v: TaskView) => {
+    if (v === view) return;
+    setViewDir(TASK_VIEWS.indexOf(v) > TASK_VIEWS.indexOf(view) ? 1 : -1);
+    setView(v);
+    setPicked(new Set()); // Only the list has tick boxes.
+    void saveTaskViewAction(personal ? "personal" : projectId, v);
+  };
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
   const [creating, setCreating] = useState<number | null | false>(false);
   // A screenshot or file pasted on the list (or into a quick-add box) opens New task with it attached.
-  const [pasted, setPasted] = useState<{ files: File[]; title: string } | null>(null);
-  const startWithFiles = (files: File[], statusId: number | null, title = "") => {
-    setPasted({ files, title });
-    setCreating(statusId);
+  const [draft, setDraft] = useState<NewTaskDraft | null>(null);
+  const startDraft = (d: NewTaskDraft) => {
+    setDraft(d);
+    setCreating(d.statusId ?? null);
   };
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -78,7 +90,7 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
       const files = clipboardFiles(e);
       if (!files.length) return;
       e.preventDefault();
-      startWithFiles(files, null);
+      startDraft({ files });
     };
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
@@ -110,6 +122,14 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
   const orphans = filtered.filter((t) => !statuses.some((s) => s.id === t.statusId));
 
   const open = (id: string) => router.push(`${basePath}/${id}`, { scroll: false });
+
+  /** Shows a change at once and saves it. If saving fails, the task goes back and a note says why. */
+  const patchTask = (id: string, patch: TaskPatch) =>
+    start(async () => {
+      apply({ id, ...patch });
+      const r = await updateTaskAction(id, patch);
+      if (r.error) setBulkNote(r.error);
+    });
 
   const setStatus = (id: string, statusId: number) =>
     start(async () => {
@@ -223,6 +243,7 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
       report(await bulkDeleteTasksAction(ids), "Deleted");
     });
 
+  const ViewBody = VIEWS[view].Component;
   const filtersOn = query || who !== "any" || priority !== "any";
   const total = optimistic.length;
   const doneCount = optimistic.filter((t) => doneIds.has(t.statusId ?? -1)).length;
@@ -266,8 +287,10 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
         )}
       </AnimatePresence>
 
-      {total > 0 && (
-        <div className="mb-5 flex items-center gap-3">
+      <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 empty:hidden">
+        {TASK_VIEWS.length > 1 && <ViewSwitcher value={view} onChange={changeView} />}
+        {total > 0 && (
+        <div className="flex min-w-48 flex-1 items-center gap-3">
           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
             <motion.div
               className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500"
@@ -278,7 +301,8 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
           </div>
           <span className="text-xs tabular-nums text-zinc-400">{doneCount}/{total} done</span>
         </div>
-      )}
+        )}
+      </div>
 
       {total === 0 && (
         <Card className="mb-4 flex items-center gap-4 p-5">
@@ -292,6 +316,37 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
           <Button onClick={() => setCreating(null)}><Plus size={16} /> New task</Button>
         </Card>
       )}
+      <AnimatePresence mode="wait" initial={false} custom={viewDir}>
+        <motion.div
+          key={view}
+          custom={viewDir}
+          variants={{
+            from: (d: number) => ({ opacity: 0, x: d * 48, filter: "blur(6px)" }),
+            show: { opacity: 1, x: 0, filter: "blur(0px)", transitionEnd: { filter: "none" } },
+            to: (d: number) => ({ opacity: 0, x: d * -48, filter: "blur(6px)", transition: { duration: 0.14 } }),
+          }}
+          initial="from"
+          animate="show"
+          exit="to"
+          transition={{ type: "spring", stiffness: 320, damping: 32 }}
+        >
+        {ViewBody ? (
+          <ViewBody
+            tasks={filtered}
+            statuses={groups.map((g) => g.status)}
+            allStatuses={statuses}
+            members={members}
+            personal={personal}
+            meId={meId}
+            projectId={projectId}
+            filtersOn={Boolean(filtersOn)}
+            flashes={flashes}
+            onOpen={open}
+            onToggle={toggle}
+            onPatch={patchTask}
+            onCreate={startDraft}
+          />
+        ) : (
         <LayoutGroup>
           <div className="space-y-4">
             {groups.map(({ status, items }) => (
@@ -345,7 +400,7 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
                         </AnimatePresence>
                         {items.length === 0 && <li className="px-4 py-3 text-xs text-zinc-600">{filtersOn ? "No matching tasks" : "Nothing here"}</li>}
                       </ul>
-                      <QuickAdd projectId={projectId} status={status} onPasteFiles={(files, title) => startWithFiles(files, status.id, title)} />
+                      <QuickAdd projectId={projectId} status={status} onPasteFiles={(files, title) => startDraft({ files, statusId: status.id, title })} />
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -356,6 +411,9 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
             )}
           </div>
         </LayoutGroup>
+        )}
+        </motion.div>
+      </AnimatePresence>
 
       <BulkBar
         count={selected.length}
@@ -389,10 +447,11 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
         open={creating !== false}
         onClose={() => {
           setCreating(false);
-          setPasted(null);
+          setDraft(null);
         }}
-        initialTitle={pasted?.title}
-        initialFiles={pasted?.files}
+        initialTitle={draft?.title}
+        initialFiles={draft?.files}
+        initialDueDate={draft?.dueDate}
         projectId={projectId}
         statuses={statuses}
         members={members}
@@ -505,67 +564,6 @@ function TaskRow({
       </span>
       </span>
     </motion.li>
-  );
-}
-
-/** Type a title, press Enter: the task is created in this status and the field clears, ready for the next one. */
-function QuickAdd({ projectId, status, onPasteFiles }: { projectId: string; status: StatusLite; onPasteFiles: (files: File[], title: string) => void }) {
-  const [title, setTitle] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  const ref = useRef<HTMLInputElement>(null);
-
-  const add = () => {
-    const t = title.trim();
-    if (!t) return;
-    setTitle("");
-    setError(null);
-    startTransition(async () => {
-      const fd = new FormData();
-      fd.set("projectId", String(projectId));
-      fd.set("title", t);
-      fd.set("statusId", String(status.id));
-      const r = await createTaskAction(fd);
-      if (r.error) {
-        setError(r.error);
-        setTitle((cur) => cur || t);
-      }
-    });
-  };
-
-  return (
-    <div className="border-t border-white/[0.05]">
-      <label className="flex cursor-text items-center gap-3 px-4 py-2 text-zinc-500 focus-within:text-zinc-300">
-        {pending ? <Spinner /> : <Plus size={15} className="shrink-0" />}
-        <input
-          ref={ref}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onPaste={(e) => {
-            const files = clipboardFiles(e.nativeEvent);
-            if (!files.length) return;
-            e.preventDefault();
-            onPasteFiles(files, title.trim());
-            setTitle("");
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              add();
-            } else if (e.key === "Escape") {
-              setTitle("");
-              ref.current?.blur();
-            }
-          }}
-          maxLength={200}
-          placeholder={`Add a task to ${status.name}…`}
-          aria-label={`Quick add to ${status.name}`}
-          className="min-w-0 flex-1 bg-transparent py-1 text-sm text-zinc-100 outline-none placeholder:text-zinc-500"
-        />
-        {title.trim() && <span className="hidden text-[11px] text-zinc-500 sm:block">Enter to add</span>}
-      </label>
-      {error && <p className="px-4 pb-2 text-xs text-red-300">{error}</p>}
-    </div>
   );
 }
 

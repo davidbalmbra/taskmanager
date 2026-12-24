@@ -10,6 +10,14 @@ export const boardFilterSchema = z.object({
 export type BoardFilters = z.infer<typeof boardFilterSchema>;
 export const DEFAULT_BOARD_FILTERS: BoardFilters = { who: "any", priority: "any", showDone: true };
 
+/**
+ * Ways to look at a task list, in switcher order: list, board, calendar, timeline.
+ * Each one needs an entry in VIEWS (src/components/tasks/task-views.tsx).
+ */
+export const TASK_VIEWS = ["list"] as const;
+export type TaskView = (typeof TASK_VIEWS)[number];
+export const taskViewSchema = z.enum(TASK_VIEWS);
+
 export const reportFilterSchema = z.object({
   days: z.union([z.literal(7), z.literal(30), z.literal(90)]),
   project: z.uuid().nullable(),

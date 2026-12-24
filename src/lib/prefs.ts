@@ -1,7 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "./db";
-import { boardFilterSchema, reportFilterSchema, type BoardFilters, type ReportFilters } from "./prefs-shared";
+import { boardFilterSchema, reportFilterSchema, taskViewSchema, type BoardFilters, type ReportFilters, type TaskView } from "./prefs-shared";
 
 type Prefs = Record<string, unknown>;
 
@@ -25,6 +25,12 @@ export function writePref(userId: number, key: string, value: unknown) {
 export function boardFilters(userId: number, scope: string): BoardFilters | null {
   const r = boardFilterSchema.safeParse(read(userId)[`board:${scope}`]);
   return r.success ? r.data : null;
+}
+
+/** The view someone last used for one task list ("view:<projectId>" or "view:personal"). */
+export function savedTaskView(userId: number, scope: string): TaskView {
+  const r = taskViewSchema.safeParse(read(userId)[`view:${scope}`]);
+  return r.success ? r.data : "list";
 }
 
 export function reportFilters(userId: number): ReportFilters | null {

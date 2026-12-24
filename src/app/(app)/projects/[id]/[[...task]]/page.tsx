@@ -14,7 +14,7 @@ import { getTaskDetail, getTaskForUser, listProjectTasks, listStatuses } from "@
 import { getCurrentUser, requireUser } from "@/lib/auth";
 import type { Metadata } from "next";
 import { TaskBoard } from "@/components/tasks/task-board";
-import { boardFilters } from "@/lib/prefs";
+import { boardFilters, savedTaskView } from "@/lib/prefs";
 import { TaskDrawer } from "@/components/tasks/task-drawer";
 
 /** Tab title: app name (from the layout), then the project, then the open task. */
@@ -78,7 +78,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]/[[...
       </div>
 
       <FadeIn delay={0.1}>
-        <TaskBoard key={id} initialFilters={boardFilters(user.id, id)} projectId={id} tasks={tasks} statuses={statuses} members={members} meId={user.id} />
+        <TaskBoard key={id} initialFilters={boardFilters(user.id, id)} initialView={savedTaskView(user.id, id)} projectId={id} tasks={tasks} statuses={statuses} members={members} meId={user.id} />
       </FadeIn>
       <TaskDrawer detail={detail && detail.projectId === id ? detail : null} statuses={statuses} members={members} meId={user.id} />
     </div>

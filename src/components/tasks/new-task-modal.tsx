@@ -31,6 +31,8 @@ type Props = {
   /** Prefill from a paste on the list: the quick-add text and the pasted files. */
   initialTitle?: string;
   initialFiles?: File[];
+  /** Prefill the due date (YYYY-MM-DD), e.g. from a day in the calendar. */
+  initialDueDate?: string;
   /** A schedule was saved but no task is due today. */
   onRepeatSaved?: (message: string) => void;
 };
@@ -44,13 +46,13 @@ export function NewTaskModal(props: Props) {
   );
 }
 
-function NewTaskForm({ onClose, projectId, statuses, members, personal, initialStatusId, onCreated, onRepeatSaved, initialTitle, initialFiles }: Props) {
+function NewTaskForm({ onClose, projectId, statuses, members, personal, initialStatusId, onCreated, onRepeatSaved, initialTitle, initialFiles, initialDueDate }: Props) {
   const [title, setTitle] = useState(initialTitle ?? "");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<Priority>("medium");
   const [statusId, setStatusId] = useState<number>(initialStatusId ?? statuses[0]?.id ?? -1);
   const [assignees, setAssignees] = useState<number[]>([]);
-  const [dueDate, setDueDate] = useState("");
+  const [dueDate, setDueDate] = useState(initialDueDate ?? "");
   const [requesterId, setRequesterId] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>(initialFiles ?? []);
   const [repeat, setRepeat] = useState(false);

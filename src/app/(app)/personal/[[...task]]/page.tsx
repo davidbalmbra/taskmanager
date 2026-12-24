@@ -8,7 +8,7 @@ import { getTaskDetail, getTaskForUser, listProjectTasks, listStatuses } from "@
 import { isUuid } from "@/lib/ids";
 import { FadeIn } from "@/components/motion";
 import { TaskBoard } from "@/components/tasks/task-board";
-import { boardFilters } from "@/lib/prefs";
+import { boardFilters, savedTaskView } from "@/lib/prefs";
 import { TaskDrawer } from "@/components/tasks/task-drawer";
 
 export async function generateMetadata(props: PageProps<"/personal/[[...task]]">): Promise<Metadata> {
@@ -46,7 +46,7 @@ export default async function PersonalPage(props: PageProps<"/personal/[[...task
         </div>
       </div>
       <FadeIn delay={0.1}>
-        <TaskBoard initialFilters={boardFilters(user.id, "personal")} projectId={projectId} tasks={tasks} statuses={statuses} members={members} meId={user.id} basePath="/personal" personal />
+        <TaskBoard initialFilters={boardFilters(user.id, "personal")} initialView={savedTaskView(user.id, "personal")} projectId={projectId} tasks={tasks} statuses={statuses} members={members} meId={user.id} basePath="/personal" personal />
       </FadeIn>
       <TaskDrawer detail={detail && detail.projectId === projectId ? detail : null} statuses={statuses} members={members} meId={user.id} basePath="/personal" personal />
     </div>
