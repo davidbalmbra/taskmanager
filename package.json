@@ -2,6 +2,8 @@
   "name": "taskmanager",
   "version": "0.1.0",
   "private": true,
+  "author": "David Balmbra",
+  "license": "MIT",
   "scripts": {
     "dev": "next dev -p 26548",
     "build": "next build",
