@@ -318,7 +318,8 @@ export function TaskBoard({ projectId, tasks, statuses, members, meId, basePath 
           <Button onClick={() => setCreating(null)}><Plus size={16} /> New task</Button>
         </Card>
       )}
-      <AnimatePresence mode="wait" initial={false} custom={viewDir}>
+      {/* No initial={false} here: Motion would then skip every entrance inside the first view, confetti included. */}
+      <AnimatePresence mode="wait" custom={viewDir}>
         <motion.div
           key={view}
           custom={viewDir}
