@@ -47,7 +47,7 @@ claude mcp add --transport http taskmanager https://<your-taskmanager>/api/mcp \
 | `list_statuses` | The workspace statuses |
 | `list_tasks` | Tasks in a project. Filters: status, assignee, search, include done |
 | `list_my_tasks` | Your open tasks across all projects, plus your personal list |
-| `get_task` | One task, with its comments and attachment names |
+| `get_task` | One task, with its subtasks, comments and attachment names |
 | `create_tasks` | Adds 1 to 50 tasks to a project in one go |
 | `update_task` | Changes title, description, status, priority, due date or assignees |
 | `add_comment` | Comments on a task |

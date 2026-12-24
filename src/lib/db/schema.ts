@@ -266,6 +266,25 @@ export const taskTemplates = sqliteTable(
   (t) => [index("task_templates_project_idx").on(t.projectId)],
 );
 
+/** The tick-list inside a task. */
+export const subtasks = sqliteTable(
+  "subtasks",
+  {
+    id: uuidPk(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    done: integer("done", { mode: "boolean" }).notNull().default(false),
+    position: integer("position").notNull().default(0),
+    completedAt: integer("completed_at", { mode: "timestamp" }),
+    completedById: integer("completed_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("subtasks_task_idx").on(t.taskId)],
+);
+
 export const taskAssignees = sqliteTable(
   "task_assignees",
   {

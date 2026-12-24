@@ -10,6 +10,7 @@ import { toggleTaskDoneAction, updateTaskAction } from "@/app/actions/tasks";
 import { Card, cn } from "@/components/ui";
 import { gradient } from "@/lib/colors";
 import { DoneCheck, DueChip, PriorityIcon, StatusDot, StatusPill, type StatusLite } from "./bits";
+import { SubtaskRing } from "./subtask-ring";
 import { SelectMenu } from "@/components/popover";
 
 const COLLAPSED = 8;
@@ -109,6 +110,7 @@ export function MyTasks({ tasks, statuses, projectIcons }: { tasks: MyTask[]; st
                       </span>
                       <span className="truncate">{t.projectName}</span>
                     </Link>
+                    {t.subtaskCount > 0 && <SubtaskRing done={t.subtaskDone} total={t.subtaskCount} />}
                     <DueChip due={t.dueDate} done={false} />
                     <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
                       <SelectMenu

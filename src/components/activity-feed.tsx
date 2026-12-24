@@ -28,6 +28,11 @@ function verb(a: ActivityItem) {
     case "task.assignees": return (d.added as string[])?.length ? <>assigned <b className="font-medium text-zinc-200">{(d.added as string[]).join(", ")}</b> to</> : "changed assignees on";
     case "task.attached": return "attached files to";
     case "task.detached": return "removed a file from";
+    case "task.subtask.added": return (d.titles as string[])?.length > 1 ? "added subtasks to" : "added a subtask to";
+    case "task.subtask.done": return <>ticked off <b className="font-medium text-zinc-200">{d.subtask}</b> in</>;
+    case "task.subtask.reopened": return "reopened a subtask in";
+    case "task.subtask.renamed": return "renamed a subtask in";
+    case "task.subtask.removed": return "removed a subtask from";
     case "task.deleted": return "deleted";
     case "comment": return "commented on";
     default: return "updated";

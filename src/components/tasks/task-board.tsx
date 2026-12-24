@@ -15,6 +15,7 @@ import { saveBoardFiltersAction, saveTaskViewAction } from "@/app/actions/prefs"
 import { DEFAULT_BOARD_FILTERS, TASK_VIEWS, type BoardFilters, type TaskView } from "@/lib/prefs-shared";
 import { FilterMenu } from "./filter-menu";
 import { DoneCheck, DueChip, PriorityIcon, StatusDot, StatusPill, type MemberLite, type StatusLite } from "./bits";
+import { SubtaskRing } from "./subtask-ring";
 import { NewTaskModal } from "./new-task-modal";
 import { clipboardFiles } from "./file-drop";
 import { QuickAdd } from "./quick-add";
@@ -542,6 +543,7 @@ function TaskRow({
         {task.commentCount > 0 && <span className="flex items-center gap-1"><MessageSquare size={12} /> {task.commentCount}</span>}
         {task.attachmentCount > 0 && <span className="flex items-center gap-1"><Paperclip size={12} /> {task.attachmentCount}</span>}
       </span>
+      {task.subtaskCount > 0 && <SubtaskRing done={task.subtaskDone} total={task.subtaskCount} />}
       {task.late && (
         <span title={done ? "Done after its day" : "Not done on its day"} className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
           Late

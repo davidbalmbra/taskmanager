@@ -3,6 +3,7 @@ import { describeDays } from "./recurring-shared";
 import { localNow } from "./email/notify";
 import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import { getDb, schema } from "./db";
+import { listSubtasks, subtaskProgress } from "./subtasks";
 import { canManageProject, canSeeProject, visibleProjectIds } from "./access";
 import type { SessionUser } from "./auth";
 
@@ -40,6 +41,9 @@ export type TaskListItem = {
   assigneeIds: number[];
   commentCount: number;
   attachmentCount: number;
+  /** Size of the tick-list inside the task, and how much of it is ticked. */
+  subtaskCount: number;
+  subtaskDone: number;
   /** Made by a repeating schedule that still exists. */
   repeats: boolean;
   /** A repeating task that wasn't done on its day (done later, or still open). */
@@ -64,6 +68,7 @@ export function listProjectTasks(projectId: string): TaskListItem[] {
   const countBy = (list: { taskId: string }[]) => list.reduce<Record<string, number>>((m, r) => ((m[r.taskId] = (m[r.taskId] ?? 0) + 1), m), {});
   const c = countBy(comments);
   const f = countBy(files);
+  const progress = subtaskProgress(ids);
   const today = localNow().date;
   const reqIds = [...new Set(rows.flatMap((r) => (r.requesterId ? [r.requesterId] : [])))];
   const reqNames = new Map(
@@ -81,6 +86,8 @@ export function listProjectTasks(projectId: string): TaskListItem[] {
     assigneeIds: assignees.filter((a) => a.taskId === t.id).map((a) => a.userId),
     commentCount: c[t.id] ?? 0,
     attachmentCount: f[t.id] ?? 0,
+    subtaskCount: progress.get(t.id)?.total ?? 0,
+    subtaskDone: progress.get(t.id)?.done ?? 0,
     repeats: t.recurrenceId != null,
     late: isLate(t, today),
   }));
@@ -157,6 +164,7 @@ export function getTaskDetail(user: SessionUser, taskId: string) {
     completedAt: task.completedAt?.toISOString() ?? null,
     createdBy: author(task.createdById),
     canDelete: canDeleteTask(user, task),
+    subtasks: listSubtasks(taskId),
     comments: comments.map((c) => ({
       ...c,
       createdAt: c.createdAt.toISOString(),
@@ -187,6 +195,8 @@ export type MyTask = {
   /** Made by a repeating schedule. */
   repeats: boolean;
   requesterName: string | null;
+  subtaskCount: number;
+  subtaskDone: number;
 };
 
 const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 } as const;
@@ -234,6 +244,7 @@ export function listMyTasks(user: SessionUser): MyTask[] {
       PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
       a.createdAt.getTime() - b.createdAt.getTime(),
   );
+  const progress = subtaskProgress(rows.map((t) => t.id));
   return rows.map((t) => ({
     id: t.id,
     title: t.title,
@@ -246,6 +257,8 @@ export function listMyTasks(user: SessionUser): MyTask[] {
     dueDate: t.dueDate,
     repeats: t.recurrenceId != null,
     requesterName: t.requesterName,
+    subtaskCount: progress.get(t.id)?.total ?? 0,
+    subtaskDone: progress.get(t.id)?.done ?? 0,
   }));
 }
 

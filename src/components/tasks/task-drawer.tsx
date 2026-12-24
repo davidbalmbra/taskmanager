@@ -22,6 +22,7 @@ import { clipboardFiles } from "./file-drop";
 import { ImageViewer, isViewableImage } from "./image-viewer";
 import { RequesterPicker } from "./requester-picker";
 import { FileDrop } from "./file-drop";
+import { Subtasks } from "./subtasks";
 import { RepeatsModal } from "./repeats-modal";
 import { formatDay } from "./repeat-fields";
 
@@ -239,6 +240,8 @@ function DrawerBody({ detail, statuses, members, meId, onClose, personal }: { de
             aria-label="Description"
           />
         </div>
+
+        <Subtasks taskId={detail.id} items={detail.subtasks} />
 
         {/* Attachments */}
         <div className="mb-6">
@@ -530,6 +533,11 @@ function describe(a: TaskDetail["activity"][number]) {
     case "task.requester": return d.to ? <>set requested by to <b>{d.to}</b></> : "cleared requested by";
     case "task.attached": return <>attached <b>{(d.files as string[])?.join(", ")}</b></>;
     case "task.detached": return <>removed <b>{d.file}</b></>;
+    case "task.subtask.added": return <>added {(d.titles as string[]).length === 1 ? "the subtask" : "the subtasks"} <b>{(d.titles as string[]).join(", ")}</b></>;
+    case "task.subtask.done": return <>ticked off <b>{d.subtask}</b></>;
+    case "task.subtask.reopened": return <>unticked <b>{d.subtask}</b></>;
+    case "task.subtask.renamed": return <>renamed the subtask <b>{d.from}</b> to <b>{d.to}</b></>;
+    case "task.subtask.removed": return <>removed the subtask <b>{d.subtask}</b></>;
     default: return a.type;
   }
 }

@@ -34,3 +34,5 @@ export function formatBytes(n: number) {
 }
 
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+
+export const MAX_SUBTASKS = 200;
