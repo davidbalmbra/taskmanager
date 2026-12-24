@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { AppWindow, Contact, ListChecks, Mail, MoreHorizontal, Palette, Sparkles, UserRound } from "lucide-react";
+import { AppWindow, Contact, DatabaseBackup, ListChecks, Mail, MoreHorizontal, Palette, Sparkles, UserRound } from "lucide-react";
 import { PopoverPanel, menuKeys, usePopover } from "@/components/popover";
 import type { Status } from "@/lib/db/schema";
 import { StatusesPanel } from "./statuses-panel";
@@ -15,6 +15,7 @@ import { EmailPanel, type EmailPanelProps } from "./email-panel";
 import type { NotifyPrefs } from "@/lib/email/config-types";
 import { ClaudePanel, type ClaudePanelProps } from "./claude-panel";
 import { PeoplePanel, type Person } from "./people-panel";
+import { BackupsPanel, type BackupsPanelProps } from "./backups-panel";
 
 type Props = {
   initialTab?: string;
@@ -30,6 +31,7 @@ type Props = {
   notify: { prefs: NotifyPrefs; emailOn: boolean; events: Record<keyof NotifyPrefs, boolean> };
   claude: ClaudePanelProps;
   people: Person[];
+  backups: BackupsPanelProps | null;
 };
 
 export function SettingsView(props: Props) {
@@ -43,6 +45,7 @@ export function SettingsView(props: Props) {
       ? [
           { id: "statuses", label: "Statuses", icon: ListChecks },
           { id: "email", label: "Email", icon: Mail },
+          { id: "backups", label: "Backups", icon: DatabaseBackup },
         ]
       : []),
   ];
@@ -78,6 +81,7 @@ export function SettingsView(props: Props) {
           {tab === "application" && <WorkspacePanel appName={props.appName} />}
           {tab === "statuses" && <StatusesPanel statuses={props.statuses} taskCounts={props.taskCounts} />}
           {tab === "email" && props.email && <EmailPanel {...props.email} />}
+          {tab === "backups" && props.backups && <BackupsPanel {...props.backups} />}
         </motion.div>
       </AnimatePresence>
     </div>

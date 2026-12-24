@@ -2,6 +2,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import type { EmailConfig, EmailEvents } from "./email/config-types";
+import type { BackupLast, BackupSchedule } from "./backup-shared";
 
 /** Known settings and their defaults. All are stored in the settings table. */
 export interface Settings {
@@ -28,6 +29,12 @@ export interface Settings {
   "email.lastDigest": string | null;
   /** Local date (YYYY-MM-DD) due reminders last went to the notification centre. */
   "notifications.lastReminders": string | null;
+  /** When automatic backups run, and how many of them to keep. */
+  "backup.schedule": BackupSchedule;
+  /** Local date (YYYY-MM-DD) of the last automatic backup that worked. */
+  "backup.lastAuto": string | null;
+  /** How the latest backup went, automatic or not. */
+  "backup.last": BackupLast | null;
 }
 
 const DEFAULTS: Settings = {
@@ -46,6 +53,9 @@ const DEFAULTS: Settings = {
   "email.digestDays": [0, 1, 2, 3, 4, 5, 6],
   "email.lastDigest": null,
   "notifications.lastReminders": null,
+  "backup.schedule": { enabled: true, days: [0, 1, 2, 3, 4, 5, 6], hour: 3, keep: 14 },
+  "backup.lastAuto": null,
+  "backup.last": null,
 };
 
 export function getSetting<K extends keyof Settings>(key: K): Settings[K] {

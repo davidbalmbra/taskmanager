@@ -6,10 +6,11 @@ import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3"
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import * as schema from "./schema";
 import { DB_PATH, ensureDataDirs } from "../paths";
+import { undoUnfinishedRestores } from "./restore-files";
 
-type DB = BetterSQLite3Database<typeof schema>;
+type DB = BetterSQLite3Database<typeof schema> & { $client: Database.Database };
 
-const globalForDb = globalThis as unknown as { __tmDb?: DB };
+const globalForDb = globalThis as unknown as { __tmDb?: DB; __tmRestoring?: boolean };
 
 const DEFAULT_STATUSES = [
   { name: "To do", color: "slate", position: 0, isDone: false, isDefault: true },
@@ -36,6 +37,8 @@ function setAsidePreUuidDb() {
 }
 
 function open(): DB {
+  // A restore that was cut off half way (power loss, killed container) is undone before anything opens.
+  if (!globalForDb.__tmRestoring) undoUnfinishedRestores();
   ensureDataDirs();
   setAsidePreUuidDb();
   const sqlite = new Database(DB_PATH);
@@ -58,6 +61,34 @@ function open(): DB {
 export function getDb(): DB {
   if (!globalForDb.__tmDb) globalForDb.__tmDb = open();
   return globalForDb.__tmDb;
+}
+
+/**
+ * Closes the database, runs `swap` to put other files in its place, and opens the result
+ * (which also applies any missing migrations). Everything here is synchronous, so no request
+ * can run in between. `settle` then finishes the job on the new database. If any of it fails,
+ * `undo` puts the old files back.
+ */
+export function replaceDb({ swap, settle, undo }: { swap: () => void; settle: () => void; undo: () => void }) {
+  const close = () => {
+    globalForDb.__tmDb?.$client.close();
+    globalForDb.__tmDb = undefined;
+  };
+  getDb();
+  globalForDb.__tmRestoring = true;
+  try {
+    close();
+    swap();
+    getDb();
+    settle();
+  } catch (e) {
+    close();
+    undo();
+    getDb();
+    throw e;
+  } finally {
+    globalForDb.__tmRestoring = false;
+  }
 }
 
 export { schema };

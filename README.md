@@ -19,7 +19,27 @@ database, which lives with uploaded files in a normal folder on your machine:
 ~/Docker/Volumes/taskmanager/data
 ```
 
-Back up that folder and you've backed up everything. Docker creates it on first start.
+Docker creates it on first start.
+
+### Backups
+
+The app backs itself up every night at 03:00 and keeps the last 14 automatic backups. Change the
+days, time and number to keep in **Settings › Backups**, where you can also back up now, download,
+delete and restore. Backups are ordinary `.tar.gz` files in the `backups` folder of the data folder:
+
+```
+~/Docker/Volumes/taskmanager/data/backups
+```
+
+Each one holds the database (`taskmanager.db`), `uploads` and `avatars`. To move to another server,
+copy a backup into the new server's `backups` folder and restore it from Settings.
+
+Two things to know:
+
+- Backups sit on the same disk as the live data. Copy the folder to another machine or a cloud
+  drive too, so a broken disk can't take both.
+- A backup holds everything in the database, including email provider keys and password hashes.
+  Store copies somewhere private.
 
 ### Changing the data folder, port or file owner
 

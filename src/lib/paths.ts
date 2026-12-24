@@ -13,3 +13,5 @@ export function ensureDataDirs() {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
 export const AVATARS_DIR = path.join(DATA_DIR, "avatars");
+/** Backups sit next to the live data, so they can be opened and copied on the host machine. */
+export const BACKUPS_DIR = path.join(DATA_DIR, "backups");

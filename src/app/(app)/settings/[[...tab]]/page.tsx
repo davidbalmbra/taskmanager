@@ -17,6 +17,7 @@ import { desc } from "drizzle-orm";
 import { emailReady, brand } from "@/lib/email/send";
 import { canRetry } from "@/lib/email/retry";
 import { parsePrefs } from "@/lib/email/config-types";
+import { backupOverview } from "@/lib/backups";
 import { renderTemplate, sampleData } from "@/lib/email/templates";
 
 export const metadata = { title: "Settings" };
@@ -26,7 +27,7 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
   const { tab: tabPath } = await props.params;
   const { tab: legacyTab } = await props.searchParams;
   const admin = user.role === "admin";
-  const tabs = [...(admin ? ["application"] : []), "appearance", "account", "people", "claude", ...(admin ? ["statuses", "email"] : [])];
+  const tabs = [...(admin ? ["application"] : []), "appearance", "account", "people", "claude", ...(admin ? ["statuses", "email", "backups"] : [])];
   // The Application tab used to be called Workspace.
   const rename = (t: unknown) => (t === "workspace" ? "application" : t);
   const tab = rename(tabPath?.[0]) as string | undefined;
@@ -122,6 +123,7 @@ export default async function SettingsPage(props: PageProps<"/settings/[[...tab]
           tools: MCP_TOOL_SUMMARY,
         }}
         people={listRequestersWithCounts()}
+        backups={isAdmin ? backupOverview() : null}
         notify={{ prefs: parsePrefs(me.notifyPrefs), emailOn: ready, events: { assigned: events.assigned, status: events.status, comment: events.comment, digest: events.digest } }}
       />
     </div>

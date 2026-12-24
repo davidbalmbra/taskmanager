@@ -7,5 +7,7 @@ export async function register() {
     startRecurringScheduler();
     const { startReminderScheduler } = await import("./lib/notifications");
     startReminderScheduler();
+    const { startBackupScheduler } = await import("./lib/backups");
+    startBackupScheduler();
   }
 }

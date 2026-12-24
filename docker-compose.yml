@@ -10,7 +10,10 @@ services:
       # Who owns the files in the data folder (see .env.example). Defaults to 1000:1000.
       PUID: "${PUID:-1000}"
       PGID: "${PGID:-1000}"
+      # Only shown in Settings > Backups, so you know where to find the files on this machine.
+      HOST_DATA_DIR: "${TM_DATA_DIR:-${HOME}/Docker/Volumes/taskmanager/data}"
     volumes:
-      # The database and uploaded files live in this folder on your machine. Back it up.
+      # The database and uploaded files live in this folder on your machine,
+      # with automatic backups in its "backups" folder.
       # Change it with TM_DATA_DIR in a .env file next to this one (see .env.example).
       - "${TM_DATA_DIR:-${HOME}/Docker/Volumes/taskmanager/data}:/data"
