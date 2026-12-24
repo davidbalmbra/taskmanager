@@ -447,3 +447,19 @@ export const invites = sqliteTable(
   },
   (t) => [index("invites_email_idx").on(t.email)],
 );
+
+/** Full-screen dashboards for a TV. Anyone with the long link can watch one without signing in. */
+export const wallboards = sqliteTable("wallboards", {
+  id: uuidPk(),
+  name: text("name").notNull(),
+  /** The secret in the public link. Kept readable so admins can copy the link again later. */
+  token: text("token").notNull().unique(),
+  /** Off closes the public link without deleting the board. */
+  enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+  /** JSON of WallConfig (src/lib/wallboards-shared.ts). */
+  config: text("config").notNull(),
+  createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: integer("updated_at", { mode: "timestamp" }),
+});
+export type Wallboard = typeof wallboards.$inferSelect;

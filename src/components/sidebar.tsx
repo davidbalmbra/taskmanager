@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BarChart3, CheckSquare, FolderKanban, LayoutDashboard, LogOut, Menu, Settings, UserRound, Users, X } from "lucide-react";
+import { BarChart3, CheckSquare, FolderKanban, LayoutDashboard, LogOut, Menu, Settings, Tv, UserRound, Users, X } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { Avatar, cn } from "./ui";
 import { NotificationBell } from "./notifications/bell";
@@ -125,6 +125,7 @@ function SidebarBody({ user, appName, projects, counts, pillId, bell }: SidebarP
     { href: "/personal", label: "Personal tasks", icon: UserRound, count: counts.personal, countTitle: plural(counts.personal, "open task") },
     { href: "/projects", label: "Projects", icon: FolderKanban, count: counts.projects, countTitle: plural(counts.projects, "active project") },
     { href: "/reports", label: "Reports", icon: BarChart3 },
+    ...(user.role === "admin" ? [{ href: "/wallboards", label: "Wallboards", icon: Tv }] : []),
     ...(user.role === "admin" ? [{ href: "/admin/users", label: "Users", icon: Users, count: counts.users, countTitle: plural(counts.users, "active user") }] : []),
     { href: "/settings", label: "Settings", icon: Settings },
   ];
