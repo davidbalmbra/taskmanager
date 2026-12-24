@@ -2,11 +2,12 @@
 
 import { motion } from "motion/react";
 import type { ComponentType } from "react";
-import { List, type LucideIcon } from "lucide-react";
+import { CalendarDays, List, type LucideIcon } from "lucide-react";
 import type { TaskListItem } from "@/lib/tasks";
 import { TASK_VIEWS, type TaskView } from "@/lib/prefs-shared";
 import { cn } from "@/components/ui";
 import type { MemberLite, StatusLite } from "./bits";
+import { CalendarView } from "./calendar-view";
 
 /** Fields a view can change on a task. */
 export type TaskPatch = Partial<Pick<TaskListItem, "statusId" | "priority" | "assigneeIds" | "dueDate">>;
@@ -41,6 +42,7 @@ export type TaskViewProps = {
 /** One entry per view in TASK_VIEWS. The list has no Component: TaskBoard draws it itself. */
 export const VIEWS: Record<TaskView, { label: string; icon: LucideIcon; Component?: ComponentType<TaskViewProps> }> = {
   list: { label: "List", icon: List },
+  calendar: { label: "Calendar", icon: CalendarDays, Component: CalendarView },
 };
 
 export function ViewSwitcher({ value, onChange }: { value: TaskView; onChange: (v: TaskView) => void }) {

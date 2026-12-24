@@ -132,6 +132,12 @@ export function updateTask(me: SessionUser, taskId: string, patch: z.input<typeo
     log("task.priority", { from: task.priority, to: p.priority });
   }
   if (p.dueDate !== undefined && p.dueDate !== task.dueDate) {
+    // A repeating schedule has at most one task per day (a unique index), so don't stack two.
+    const twin =
+      task.recurrenceId && p.dueDate
+        ? db.select({ id: schema.tasks.id }).from(schema.tasks).where(and(eq(schema.tasks.recurrenceId, task.recurrenceId), eq(schema.tasks.dueDate, p.dueDate))).get()
+        : undefined;
+    if (twin) return { error: "This repeating task already has a copy on that day." };
     set.dueDate = p.dueDate;
     log("task.due", { from: task.dueDate, to: p.dueDate });
   }
