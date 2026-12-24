@@ -1,6 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "./db";
+import { notificationPrefsSchema, type NotificationPrefs } from "./notifications-shared";
 import { boardFilterSchema, reportFilterSchema, taskViewSchema, type BoardFilters, type ReportFilters, type TaskView } from "./prefs-shared";
 
 type Prefs = Record<string, unknown>;
@@ -36,4 +37,10 @@ export function savedTaskView(userId: number, scope: string): TaskView {
 export function reportFilters(userId: number): ReportFilters | null {
   const r = reportFilterSchema.safeParse(read(userId).reports);
   return r.success ? r.data : null;
+}
+
+/** Which kinds of in-app notification the person wants. All on by default. */
+export function notificationPrefs(userId: number): NotificationPrefs {
+  const r = notificationPrefsSchema.safeParse(read(userId).notifications ?? {});
+  return r.success ? r.data : notificationPrefsSchema.parse({});
 }

@@ -5,6 +5,7 @@ import { getDb, schema } from "@/lib/db";
 import type { SessionUser } from "@/lib/auth";
 import { getTaskForUser, logActivity } from "@/lib/tasks";
 import { refresh, type OpResult } from "@/lib/task-ops";
+import { involvedIn, notifyInApp } from "@/lib/notifications";
 import { listSubtasks } from "@/lib/subtasks";
 import { MAX_SUBTASKS } from "@/lib/task-meta";
 
@@ -34,6 +35,7 @@ export function addSubtasks(me: SessionUser, taskId: string, titles: string[]): 
   db.insert(schema.subtasks).values(parsed.data.map((title, i) => ({ taskId, title, position: last + 1 + i, createdById: me.id }))).run();
   touch(taskId);
   logActivity({ projectId: task.projectId, taskId, userId: me.id, type: "task.subtask.added", data: { titles: parsed.data } });
+  notifyInApp(involvedIn(taskId), me, { type: "subtasks.added", projectId: task.projectId, taskId, data: { title: task.title, titles: parsed.data } });
   const what = parsed.data.length === 1 ? "a subtask" : `${parsed.data.length} subtasks`;
   refresh(task.projectId, me, `added ${what} to “${task.title}”`, taskId);
   return { ok: true };
@@ -59,6 +61,8 @@ export function updateSubtask(me: SessionUser, id: string, patch: { title?: stri
   const name = title ?? sub.title;
   if (set.title) logActivity({ projectId: task.projectId, taskId: task.id, userId: me.id, type: "task.subtask.renamed", data: { from: sub.title, to: name } });
   if (set.done !== undefined) logActivity({ projectId: task.projectId, taskId: task.id, userId: me.id, type: set.done ? "task.subtask.done" : "task.subtask.reopened", data: { subtask: name } });
+  // Ticking each one would be noise, so people only hear when the whole list is done.
+  if (set.done && listSubtasks(task.id).every((s) => s.done)) notifyInApp(involvedIn(task.id), me, { type: "subtasks.done", projectId: task.projectId, taskId: task.id, data: { title: task.title } });
   const verb = set.done === undefined ? "renamed" : set.done ? "ticked off" : "reopened";
   refresh(task.projectId, me, `${verb} “${name}” in “${task.title}”`, task.id);
   return { ok: true };

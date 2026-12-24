@@ -34,6 +34,7 @@ export async function GET(request: Request) {
         // disabling them or changing their role takes effect on open tabs straight away.
         const user = userForSessionToken(token);
         if (!user) return close();
+        if (e.scope === "user" && e.userId !== user.id) return;
         if (e.scope === "project" && (!e.projectId || !canSeeProject(user, e.projectId))) return;
         send(`data: ${JSON.stringify(e)}\n\n`);
       };

@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Radio } from "lucide-react";
 import { Avatar } from "./ui";
+import { NOTIFY_EVENT, type NotifyEvent } from "./notifications/provider";
 
-type LiveEvent = { scope: "project" | "workspace"; projectId?: string; taskId?: string; actorId: number; actorName: string; text?: string };
+type LiveEvent = { scope: "project" | "workspace" | "user"; unread?: number; fresh?: boolean; projectId?: string; taskId?: string; actorId: number; actorName: string; text?: string };
 type Toast = LiveEvent & { key: number };
 
 /** Name of the window event other components listen to, e.g. to flash a changed task row. */
@@ -40,8 +41,21 @@ export function LiveUpdates({ meId }: { meId: number }) {
       }
     };
     const es = new EventSource("/api/events");
-    es.onopen = () => setConnected(true);
-    es.onerror = () => setConnected(false);
+    let dropped = false;
+    const notify = (detail: NotifyEvent) => window.dispatchEvent(new CustomEvent(NOTIFY_EVENT, { detail }));
+    es.onopen = () => {
+      setConnected(true);
+      // Catch up on anything missed while the connection was down.
+      if (dropped) {
+        refresh();
+        notify({});
+      }
+      dropped = false;
+    };
+    es.onerror = () => {
+      dropped = true;
+      setConnected(false);
+    };
     es.onmessage = (m) => {
       let e: LiveEvent;
       try {
@@ -49,6 +63,8 @@ export function LiveUpdates({ meId }: { meId: number }) {
       } catch {
         return;
       }
+      // Only the bell cares about these, so the page doesn't need to reload.
+      if (e.scope === "user") return notify({ unread: e.unread, fresh: e.fresh });
       window.dispatchEvent(new CustomEvent(LIVE_EVENT, { detail: e }));
       refresh();
       if (e.actorId !== meId && e.text) {

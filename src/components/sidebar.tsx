@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { BarChart3, CheckSquare, FolderKanban, LayoutDashboard, LogOut, Menu, Settings, UserRound, Users, X } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { Avatar, cn } from "./ui";
+import { NotificationBell } from "./notifications/bell";
 import { color } from "@/lib/colors";
 import type { SessionUser } from "@/lib/auth";
 
@@ -59,7 +60,7 @@ export function Sidebar(props: SidebarProps) {
   return (
     <>
       <aside className="sticky top-0 z-10 hidden h-screen w-64 shrink-0 flex-col border-r border-white/[0.06] bg-zinc-950/60 p-4 backdrop-blur-xl md:flex">
-        <SidebarBody {...props} pillId="nav-pill" />
+        <SidebarBody {...props} pillId="nav-pill" bell />
       </aside>
 
       {/* Mobile: top bar with a hamburger that slides the same menu in from the left. */}
@@ -79,6 +80,7 @@ export function Sidebar(props: SidebarProps) {
           </span>
           <span className="truncate font-semibold tracking-tight">{props.appName}</span>
         </Link>
+        <NotificationBell className="ml-auto" />
       </header>
       <AnimatePresence>
         {open && (
@@ -115,7 +117,7 @@ export function Sidebar(props: SidebarProps) {
   );
 }
 
-function SidebarBody({ user, appName, projects, counts, pillId }: SidebarProps & { pillId: string }) {
+function SidebarBody({ user, appName, projects, counts, pillId, bell }: SidebarProps & { pillId: string; bell?: boolean }) {
   const pathname = usePathname();
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
   const nav: { href: string; label: string; icon: typeof LayoutDashboard; count?: number; countTitle?: string }[] = [
@@ -129,15 +131,18 @@ function SidebarBody({ user, appName, projects, counts, pillId }: SidebarProps &
 
   return (
     <>
-      <Link href="/dashboard" className="mb-8 flex items-center gap-3 px-2 pt-2">
+      <div className="mb-8 flex items-center gap-2 pt-2">
+      <Link href="/dashboard" className="flex min-w-0 flex-1 items-center gap-3 px-2">
         <motion.span
-          className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 shadow-lg shadow-violet-500/30"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 shadow-lg shadow-violet-500/30"
           whileHover={{ rotate: 12, scale: 1.08 }}
         >
           <CheckSquare size={18} className="text-on-accent" />
         </motion.span>
         <span className="truncate font-semibold tracking-tight">{appName}</span>
       </Link>
+      {bell && <NotificationBell />}
+      </div>
 
       <nav className="space-y-1">
         {nav.map((item) => {

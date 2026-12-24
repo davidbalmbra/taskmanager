@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { publish } from "@/lib/realtime";
 import { isUuid } from "@/lib/ids";
 import { getDb, schema } from "@/lib/db";
 import { requireAdmin, requireUser } from "@/lib/auth";
 import { canManageProject, personalOwner } from "@/lib/access";
+import { notifyInApp } from "@/lib/notifications";
 import { COLOR_NAMES } from "@/lib/colors";
 import type { FormState } from "./auth";
 
@@ -85,23 +86,26 @@ export async function deleteProjectAction(id: string) {
 const roleSchema = z.enum(["admin", "member"]);
 
 export async function addMemberAction(projectId: string, userId: number, role: "admin" | "member" = "member") {
-  await requireProjectManager(projectId);
+  const me = await requireProjectManager(projectId);
   const r = roleSchema.parse(role);
   const db = getDb();
   const target = db.select({ id: schema.users.id }).from(schema.users)
     .where(and(eq(schema.users.id, userId), eq(schema.users.active, true))).get();
   if (!target) throw new Error("That user doesn't exist or is disabled.");
-  db.insert(schema.projectMembers).values({ projectId, userId, role: r }).onConflictDoNothing().run();
+  const added = db.insert(schema.projectMembers).values({ projectId, userId, role: r }).onConflictDoNothing().run().changes;
+  if (added) notifyInApp([userId], me, { type: "project.added", projectId, data: { role: r } });
   revalidatePath("/", "layout");
   void announce();
 }
 
 export async function setMemberRoleAction(projectId: string, userId: number, role: "admin" | "member") {
-  await requireProjectManager(projectId);
-  getDb().update(schema.projectMembers)
-    .set({ role: roleSchema.parse(role) })
-    .where(and(eq(schema.projectMembers.projectId, projectId), eq(schema.projectMembers.userId, userId)))
-    .run();
+  const me = await requireProjectManager(projectId);
+  const r = roleSchema.parse(role);
+  const changed = getDb().update(schema.projectMembers)
+    .set({ role: r })
+    .where(and(eq(schema.projectMembers.projectId, projectId), eq(schema.projectMembers.userId, userId), ne(schema.projectMembers.role, r)))
+    .run().changes;
+  if (changed) notifyInApp([userId], me, { type: "project.role", projectId, data: { role: r } });
   revalidatePath("/", "layout");
   void announce();
 }

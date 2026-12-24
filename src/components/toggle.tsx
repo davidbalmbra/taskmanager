@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 import { cn } from "@/components/ui";
 
-export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: React.ReactNode; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)} className="flex cursor-pointer items-center gap-3 text-sm">
       <span className={cn("relative h-6 w-11 rounded-full transition-colors", checked ? "bg-gradient-to-r from-violet-500 to-fuchsia-500" : "bg-white/10")}>

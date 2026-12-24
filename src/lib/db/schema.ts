@@ -363,6 +363,29 @@ export const activity = sqliteTable(
   ],
 );
 
+/** The notification centre: things that involve one person, newest id first. */
+export const notifications = sqliteTable(
+  "notifications",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Who did it; null for reminders. */
+    actorId: integer("actor_id").references(() => users.id, { onDelete: "set null" }),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    taskId: text("task_id").references(() => tasks.id, { onDelete: "cascade" }),
+    /** A NotificationType (src/lib/notifications-shared.ts). */
+    type: text("type").notNull(),
+    data: text("data").notNull().default("{}"),
+    readAt: integer("read_at", { mode: "timestamp" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("notifications_user_idx").on(t.userId, t.readAt), index("notifications_task_idx").on(t.taskId), index("notifications_project_idx").on(t.projectId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type ApiToken = typeof apiTokens.$inferSelect;
 export type Project = typeof projects.$inferSelect;

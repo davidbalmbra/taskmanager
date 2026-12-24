@@ -7,6 +7,7 @@ import { canManageProject } from "@/lib/access";
 import { defaultStatusId, getTaskForUser, isDoneStatus, listStatuses, logActivity } from "@/lib/tasks";
 import { deleteUpload, saveUpload } from "@/lib/storage";
 import { PRIORITIES, type Priority } from "@/lib/task-meta";
+import { involvedIn, notifyInApp } from "@/lib/notifications";
 import { addComment, createTask, deleteTask, refresh, updateTask } from "@/lib/task-ops";
 import { z } from "zod";
 
@@ -173,6 +174,7 @@ export async function uploadAttachmentsAction(taskId: string, form: FormData): P
   }
   getDb().insert(schema.attachments).values(uploads.map((u) => ({ ...u, taskId, userId: me.id }))).run();
   logActivity({ projectId: task.projectId, taskId, userId: me.id, type: "task.attached", data: { files: uploads.map((u) => u.fileName) } });
+  notifyInApp(involvedIn(taskId), me, { type: "attached", projectId: task.projectId, taskId, data: { title: task.title, files: uploads.length } });
   refresh(task.projectId, me, `attached files to “${task.title}”`, taskId);
   return { ok: true };
 }

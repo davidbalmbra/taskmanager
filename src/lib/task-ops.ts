@@ -11,6 +11,7 @@ import { canDeleteTask, defaultStatusId, getTaskForUser, isDoneStatus, listStatu
 import { PRIORITIES } from "@/lib/task-meta";
 import { deleteUpload } from "@/lib/storage";
 import { notifyAssigned, notifyComment, notifyStatus } from "@/lib/email/notify";
+import { involvedIn, notifyInApp } from "@/lib/notifications";
 import { requesterExists } from "@/lib/requesters";
 
 /**
@@ -82,7 +83,10 @@ export function createTask(
     return t.id;
   });
   logActivity({ projectId: d.projectId, taskId, userId: me.id, type: "task.created", data: opts.recurrenceId ? { repeat: true } : undefined });
-  if (assignees.length && opts.notify !== false) after(() => notifyAssigned(me, taskId, assignees));
+  if (assignees.length && opts.notify !== false) {
+    after(() => notifyAssigned(me, taskId, assignees));
+    notifyInApp(assignees, me, { type: "assigned", projectId: d.projectId, taskId, data: { title: d.title } });
+  }
   if (!opts.quiet) refresh(d.projectId, me, `added “${d.title}”`, taskId);
   return { ok: true, id: taskId };
 }
@@ -107,6 +111,11 @@ export function updateTask(me: SessionUser, taskId: string, patch: z.input<typeo
   const statuses = listStatuses();
   const set: Partial<typeof schema.tasks.$inferInsert> = { updatedAt: new Date() };
   const log = (type: string, data: Record<string, unknown>) => logActivity({ projectId: task.projectId, taskId, userId: me.id, type, data });
+  // Sent once everything is saved, to the people who were on the task before this change.
+  const involved = involvedIn(taskId);
+  const title = p.title ?? task.title;
+  const notices: Parameters<typeof notifyInApp>[2][] = [];
+  const notice = (type: (typeof notices)[number]["type"], data: (typeof notices)[number]["data"]) => notices.push({ type, projectId: task.projectId, taskId, data: { title, ...data } });
   let summary = `updated “${p.title ?? task.title}”`;
 
   if (p.title !== undefined && p.title !== task.title) {
@@ -125,11 +134,13 @@ export function updateTask(me: SessionUser, taskId: string, patch: z.input<typeo
     set.completedAt = next.isDone ? (task.completedAt ?? new Date()) : null;
     log("task.status", { from: prev?.name ?? null, to: next.name });
     summary = `moved “${p.title ?? task.title}” to ${next.name}`;
+    notice("status", { from: prev?.name ?? null, to: next.name, done: next.isDone });
     after(() => notifyStatus(me, taskId, prev?.name ?? null, next.name, next.isDone));
   }
   if (p.priority !== undefined && p.priority !== task.priority) {
     set.priority = p.priority;
     log("task.priority", { from: task.priority, to: p.priority });
+    notice("priority", { from: task.priority, to: p.priority });
   }
   if (p.dueDate !== undefined && p.dueDate !== task.dueDate) {
     // A repeating schedule has at most one task per day (a unique index), so don't stack two.
@@ -140,6 +151,7 @@ export function updateTask(me: SessionUser, taskId: string, patch: z.input<typeo
     if (twin) return { error: "This repeating task already has a copy on that day." };
     set.dueDate = p.dueDate;
     log("task.due", { from: task.dueDate, to: p.dueDate });
+    notice("due", { from: task.dueDate, to: p.dueDate });
   }
   if (p.requesterId !== undefined && p.requesterId !== task.requesterId) {
     const next = p.requesterId ? db.select({ name: schema.requesters.name }).from(schema.requesters).where(eq(schema.requesters.id, p.requesterId)).get() : null;
@@ -148,6 +160,7 @@ export function updateTask(me: SessionUser, taskId: string, patch: z.input<typeo
     log("task.requester", { to: next?.name ?? null });
   }
   db.update(schema.tasks).set(set).where(eq(schema.tasks.id, taskId)).run();
+  for (const n of notices) notifyInApp(involved, me, n);
 
   if (p.assigneeIds !== undefined) {
     const next = validAssignees(task.projectId, p.assigneeIds);
@@ -158,7 +171,9 @@ export function updateTask(me: SessionUser, taskId: string, patch: z.input<typeo
     if (added.length) {
       db.insert(schema.taskAssignees).values(added.map((userId) => ({ taskId, userId }))).run();
       after(() => notifyAssigned(me, taskId, added));
+      notifyInApp(added, me, { type: "assigned", projectId: task.projectId, taskId, data: { title } });
     }
+    notifyInApp(removed, me, { type: "unassigned", projectId: task.projectId, taskId, data: { title } });
     if (added.length || removed.length) {
       const names = (ids: number[]) =>
         ids.length ? db.select({ name: schema.users.name }).from(schema.users).where(inArray(schema.users.id, ids)).all().map((u) => u.name) : [];
@@ -183,6 +198,12 @@ export function addComment(me: SessionUser, taskId: string, rawBody: string, upl
   });
   db.update(schema.tasks).set({ updatedAt: new Date() }).where(eq(schema.tasks.id, taskId)).run();
   after(() => notifyComment(me, taskId, body, uploads.length));
+  notifyInApp(involvedIn(taskId, { commenters: true }), me, {
+    type: "comment",
+    projectId: task.projectId,
+    taskId,
+    data: { title: task.title, excerpt: body.slice(0, 200), files: uploads.length },
+  });
   refresh(task.projectId, me, `commented on “${task.title}”`, taskId);
   return { ok: true, id: String(id) };
 }
@@ -194,9 +215,11 @@ export async function deleteTask(me: SessionUser, taskId: string, opts: { quiet?
   if (!canDeleteTask(me, task)) return { error: "Only the task's creator or a project admin can delete it." };
   const db = getDb();
   const stored = db.select({ s: schema.attachments.storedName }).from(schema.attachments).where(eq(schema.attachments.taskId, taskId)).all();
+  const involved = involvedIn(taskId);
   db.delete(schema.tasks).where(eq(schema.tasks.id, taskId)).run();
   await Promise.all(stored.map((r) => deleteUpload(r.s)));
   logActivity({ projectId: task.projectId, userId: me.id, type: "task.deleted", data: { title: task.title } });
+  notifyInApp(involved, me, { type: "deleted", projectId: task.projectId, data: { title: task.title } });
   if (!opts.quiet) refresh(task.projectId, me, `deleted “${task.title}”`);
   return { ok: true, projectId: task.projectId };
 }

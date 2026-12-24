@@ -26,6 +26,8 @@ export interface Settings {
   "email.digestDays": number[];
   /** Local date (YYYY-MM-DD) the last digest was sent, so it goes once a day. */
   "email.lastDigest": string | null;
+  /** Local date (YYYY-MM-DD) due reminders last went to the notification centre. */
+  "notifications.lastReminders": string | null;
 }
 
 const DEFAULTS: Settings = {
@@ -43,6 +45,7 @@ const DEFAULTS: Settings = {
   "email.digestHour": 8,
   "email.digestDays": [0, 1, 2, 3, 4, 5, 6],
   "email.lastDigest": null,
+  "notifications.lastReminders": null,
 };
 
 export function getSetting<K extends keyof Settings>(key: K): Settings[K] {
